@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { VR_DIR, BUILDINGS, MAP_SCALE, MAP_CENTER, GPS, PLACEABLES } from './config.js';
-import { createGeoMapper } from './gps-map.js';
+import { createGeoMapper } from './Gps-map.js';
 import { t, placeText, getLang, setLang, onLang, LANGS } from './i18n.js';
 import { createEditor } from './Editor.js';
 
