@@ -10,7 +10,7 @@ import { t, placeText, getLang, setLang, onLang, LANGS } from './i18n.js';
 import { createEditor } from './Editor.js';
 
 const $ = (id) => document.getElementById(id);
-const stage = $('stage'), pinLayer = $('pins');
+const stage = $('stage'), pinLayer = $('pins'); 
 const tooltip = $('tooltip'), hint = $('hint'), fallback = $('fallback');
 // every piece of text that depends on the language registers a small repaint function here
 const langHooks = [];
