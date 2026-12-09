@@ -4,9 +4,10 @@
 // ---------------------------------------------------------------------------
 import * as THREE from 'three';
 import { createWorld } from './world.js';
-import { VR_DIR, BUILDINGS, MAP_SCALE, MAP_CENTER, GPS } from './config.js';
-import { createGeoMapper } from './Gps-map.js';
+import { VR_DIR, BUILDINGS, MAP_SCALE, MAP_CENTER, GPS, PLACEABLES } from './config.js';
+import { createGeoMapper } from './gps-map.js';
 import { t, placeText, getLang, setLang, onLang, LANGS } from './i18n.js';
+import { createEditor } from './Editor.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), pinLayer = $('pins');
@@ -30,6 +31,13 @@ const ICONS = {
   star: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18l-6.5 4 1.7-7.4-5.7-5 7.5-.7z"/></svg>'
 };
 
+// Saved placements: one data file per kind (listed in PLACEABLES). A file that does not exist yet just means "none placed".
+const PLACED = {};
+await Promise.all(Object.entries(PLACEABLES).map(async ([kind, def]) => {
+  try { PLACED[kind] = (await import('./' + def.file)).default || []; }
+  catch (e) { PLACED[kind] = []; console.info('[' + kind + '] no ' + def.file + ' yet'); }
+}));
+
 function start() {
   let renderer;
   try {
@@ -42,8 +50,8 @@ function start() {
   stage.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(52, 1, 1, 900);
-  const world = createWorld(scene);
+  const camera = new THREE.PerspectiveCamera(52, 1, 0.2, 900);
+  const world = createWorld(scene, PLACED);
   const places = world.places;
 
   // Bounding box of the actual campus, worked out from the buildings themselves (plus a small
@@ -202,6 +210,17 @@ function start() {
   document.body.appendChild(compassWrap);
   const compassRing = compassWrap.querySelector('#compassRing');
 
+  /* ---------- admin build mode (created with the hamburger menu below) ---------- */
+  let editor = null;
+  const adminPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), adminHit = new THREE.Vector3();
+  const aim = (x, y) => {
+    const r = stage.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+  };
+  const groundAtY0 = (x, y) => { aim(x, y); return raycaster.ray.intersectPlane(adminPlane, adminHit) ? { x: adminHit.x, z: adminHit.z } : null; };
+  const pickLayerAt = (kind, x, y) => { aim(x, y); const L = world.placeables[kind]; return L ? L.pickAt(raycaster) : null; };
+
   /* ---------- pointer input: drag = look around (full 360°), wheel/pinch = small zoom ---------- */
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const pointers = new Map();
@@ -215,7 +234,8 @@ function start() {
   const INERTIA_DECAY = 0.92, INERTIA_STOP = 0.00005; // how fast a drag's spin settles after release
   // Overview can pull back/push in a bit; a selected building gets its own tighter window
   // so zooming never reaches all the way down onto the model's surface.
-  function zoomRange() { return sel ? [15, 26] : [45, 70]; }
+  const building = () => !!(editor && editor.active);   // build mode: no zoom limits, so you can go right down to the ground (or far out)
+  function zoomRange() { return building() ? [2, 400] : sel ? [15, 26] : [45, 70]; }
   function pick(e) {
     const r = stage.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -239,6 +259,11 @@ function start() {
   function pullTargetToward(x, y) {
     if (sel) return;   // zoom-to-cursor is overview-only; a selected building stays centred on itself
     const hit = groundPointAt(x, y);
+    if (building()) {                                  // build mode: zoom toward the cursor anywhere on the map
+      if (!hit) return;
+      goal.tx += (hit.x - goal.tx) * ZOOM_FOCUS_PULL * 2; goal.tz += (hit.z - goal.tz) * ZOOM_FOCUS_PULL * 2;
+      return;
+    }
     if (!hit || !insideCampus(hit.x, hit.z)) return;   // cursor outside the fence — zoom normally, no pull
     goal.tx = clamp(goal.tx + (hit.x - goal.tx) * ZOOM_FOCUS_PULL, campusBounds.minX, campusBounds.maxX);
     goal.tz = clamp(goal.tz + (hit.z - goal.tz) * ZOOM_FOCUS_PULL, campusBounds.minZ, campusBounds.maxZ);
@@ -252,9 +277,15 @@ function start() {
     touched();
   }
   let lastTap = { time: 0, x: 0, y: 0 };
+  let eDrag = null;                             // build mode: 'editor' = the editor owns this drag (draw a road / move an item), 'mid' = middle button turns the piece
   stage.addEventListener('pointerdown', (e) => {
     stage.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (eDrag && pointers.size > 1) { if (eDrag === 'editor') editor.cancelDrag(); eDrag = null; }      // a second finger: back to pinch-zooming
+    if (editor && editor.active && pointers.size === 1) {
+      if (e.pointerType === 'mouse' && e.button === 1) { e.preventDefault(); eDrag = 'mid'; downAt = null; return; }     // middle button: drag sideways to turn
+      if (editor.onDown(e)) { eDrag = 'editor'; downAt = null; return; }
+    }
     downAt = pointers.size === 1 ? { x: e.clientX, y: e.clientY } : null;
     if (pointers.size === 2) { const a = [...pointers.values()]; pinch = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
     inertia.theta = 0; inertia.e = 0; velTheta = 0; velE = 0;   // grabbing the view cancels any ongoing spin
@@ -262,7 +293,13 @@ function start() {
   });
   stage.addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
+    if (p && eDrag) {
+      if (eDrag === 'mid') editor.rotateBy((e.clientX - p.x) * 0.5);
+      else editor.onDrag(e);
+      p.x = e.clientX; p.y = e.clientY; return;
+    }
     if (!p) {                                      // hovering (mouse only)
+      if (editor && editor.active) { if (e.pointerType === 'mouse') editor.onMove(e); return; }   // build mode: the ghost piece follows the cursor
       const hit = e.pointerType === 'mouse' ? pick(e) : null;
       hover = hit ? hit.id : null; updateHighlight();
       stage.style.cursor = hit ? 'pointer' : '';
@@ -276,7 +313,7 @@ function start() {
       const dist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
       if (pinch > 0) {
         const [minR, maxR] = zoomRange();
-        goal.r = clamp(goal.r - (dist - pinch) * PINCH_SENS, minR, maxR);
+        goal.r = clamp(goal.r - (dist - pinch) * PINCH_SENS * (building() ? 3 : 1), minR, maxR);
         pullTargetToward((a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2);
       }
       pinch = dist;
@@ -293,11 +330,14 @@ function start() {
   });
   const endPointer = (e) => { pointers.delete(e.pointerId); pinch = 0; };
   stage.addEventListener('pointerup', (e) => {
+    if (eDrag) { const m = eDrag; eDrag = null; endPointer(e); if (m === 'editor') editor.onUp(e); downAt = null; return; }
     const wasClick = downAt && pointers.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6;
     const wasRotateDrag = downAt && !wasClick;  // single-finger/mouse drag that actually moved (not a pinch release)
     endPointer(e);
     if (wasRotateDrag) {                        // a drag just ended — let it coast to a stop
       inertia.theta = velTheta; inertia.e = velE;
+    } else if (wasClick && editor && editor.active) {      // build mode: a tap places / selects / deletes (no double-tap reset)
+      editor.onTap(e); downAt = null; return;
     } else if (wasClick && e.pointerType !== 'mouse') {     // touch: a tap — check whether it's the second of a double-tap
       const now = performance.now();
       const isDouble = now - lastTap.time < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
@@ -313,13 +353,15 @@ function start() {
     }
     downAt = null;
   });
-  stage.addEventListener('pointercancel', (e) => { endPointer(e); downAt = null; });
+  stage.addEventListener('pointercancel', (e) => { if (eDrag === 'editor') editor.cancelDrag(); eDrag = null; endPointer(e); downAt = null; });
+  stage.addEventListener('mousedown', (e) => { if (e.button === 1 && building()) e.preventDefault(); });   // no auto-scroll circle on the middle button
   stage.addEventListener('pointerleave', () => { hover = null; tooltip.style.opacity = 0; updateHighlight(); });
-  stage.addEventListener('dblclick', (e) => { e.preventDefault(); resetView(); });   // mouse: double-click to reset
+  stage.addEventListener('dblclick', (e) => { e.preventDefault(); if (editor && editor.active) return; resetView(); });   // mouse: double-click to reset
   stage.addEventListener('wheel', (e) => {     // mouse wheel / trackpad: small clamped zoom, toward the cursor
     e.preventDefault();
+    if (building() && editor.onWheel(e)) return;          // build mode: the wheel turns the piece (Shift = raise/sink); Ctrl + wheel zooms
     const [minR, maxR] = zoomRange();
-    goal.r = clamp(goal.r + e.deltaY * WHEEL_SENS, minR, maxR);
+    goal.r = clamp(goal.r + e.deltaY * WHEEL_SENS * (building() ? 3 : 1), minR, maxR);
     pullTargetToward(e.clientX, e.clientY);
     touched();
   }, { passive: false });
@@ -339,7 +381,8 @@ function start() {
   const NAME_KEY = 'campus-gps-name';
   const meName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } };
   // how far outside the buildings a position may be and still be drawn
-  const gpsBox = BUILDINGS.reduce((b, q) => ({
+  const roadBoxes = (world.roads ? world.roads.list : []).map((p) => ({ x: p.x - 39, y: p.y - 19, w: 78, h: 38 }));
+  const gpsBox = [...BUILDINGS, ...roadBoxes].reduce((b, q) => ({
     x0: Math.min(b.x0, q.x), x1: Math.max(b.x1, q.x + (q.w || 0)), y0: Math.min(b.y0, q.y), y1: Math.max(b.y1, q.y + (q.h || 0))
   }), { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity });
   const GPS_MARGIN = 150;
@@ -463,6 +506,16 @@ function start() {
       langBtns.forEach((b) => { const on = b.dataset.id === getLang(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     };
     langHooks.push(paintLang);
+    // admin: login + build mode (road pieces)
+    if (world.placeables) {
+      let note = null, noteTimer = 0;
+      const notify = (msg) => {
+        if (!note) { note = document.createElement('div'); note.className = 'gps-toast'; note.setAttribute('role', 'status'); document.body.appendChild(note); }
+        note.textContent = msg; note.classList.add('show'); clearTimeout(noteTimer); noteTimer = setTimeout(() => note.classList.remove('show'), 4500);
+      };
+      editor = createEditor({ layers: world.placeables, saved: PLACED, groundAt: groundAtY0, pickAt: pickLayerAt, toast: notify });
+      editor.mount(mPanel, langHooks);
+    }
     const paintMenu = (st) => opts.forEach((b) => { const on = b.dataset.id === st.theme; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     fx.onChange(paintMenu); paintMenu(fx.state);
     const setOpen = (open) => { mPanel.hidden = !open; mBtn.classList.toggle('open', open); mBtn.setAttribute('aria-expanded', String(open)); };
@@ -489,6 +542,10 @@ function start() {
       cam.e = clamp(cam.e + inertia.e, ELEV_MIN, ELEV_MAX); goal.e = cam.e;
       inertia.theta *= INERTIA_DECAY; inertia.e *= INERTIA_DECAY;
     } else { inertia.theta = 0; inertia.e = 0; }
+    if (!building()) {                       // leaving build mode: ease back into the normal zoom window / campus area
+      const [zr0, zr1] = zoomRange(); goal.r = clamp(goal.r, zr0, zr1);
+      if (!sel) { goal.tx = clamp(goal.tx, campusBounds.minX, campusBounds.maxX); goal.tz = clamp(goal.tz, campusBounds.minZ, campusBounds.maxZ); }
+    }
     const k = 1 - Math.exp(-dt * (reduce ? 20 : 3.2));
     for (const key of ['theta', 'e', 'r', 'tx', 'ty', 'tz']) cam[key] += (goal[key] - cam[key]) * k;
 

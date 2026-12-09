@@ -1,0 +1,25 @@
+// paint items on the map. Written by the page (admin -> Build mode -> Download).
+//   x, y = position in map pixels,  w, h = width and height in map pixels,  rot = turn in degrees,  type = which type (see PLACEABLES in config.js)
+export default [
+  { x: -413, y: -245, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -472, y: -246, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -531, y: -247, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -560, y: -248, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -366, y: -255, w: 60, h: 60, rot: 45, type: 'concrete-triangle' },
+  { x: -320, y: -238, w: 60, h: 60, rot: 45, type: 'concrete-triangle' },
+  { x: -309, y: -207, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -353, y: -219, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -400, y: -236, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -409, y: -208, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -458, y: -210, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -512, y: -210, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -559, y: -205, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -492, y: -186, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -555, y: -183, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -546, y: -192, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -559, y: -177, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -314, y: -196, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -310, y: -195, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -345, y: -194, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+  { x: -379, y: -214, w: 60, h: 60, rot: 0, type: 'concrete-rect' },
+];

@@ -36,16 +36,16 @@ if (CFG.EFFECTS && CFG.EFFECTS.weather === undefined && typeof CFG.EFFECTS.snow 
 const GROUND_GAIN = 1.95;   // the scene's lights roughly double colours; this keeps the colours below "what you see"
 const THEMES = {
   grass: { name: 'Green grass', icon: '\u{1F33F}', ground: [0x7db84a, 0x5e9e3b], weather: null },
-  spring: {
-    name: 'Spring', icon: '\u{1F338}', ground: [0x9fd36d, 0x7fc15a],
-    weather: {
-      label: '\u{1F338} Petals', layers: [
-        { n: 350, size: 0.5, fall: 0.9, sway: 0.9, drift: 0.5, color: 0xffb3cf, tex: 'petal', opacity: 0.95 },
-        { n: 250, size: 0.4, fall: 1.1, sway: 0.7, drift: 0.5, color: 0xffe3ee, tex: 'petal', opacity: 0.95 }
-      ]
-    }
-  },
-  summer: { name: 'Summer (dry)', icon: '\u2600\uFE0F', ground: [0xc2b150, 0xa59a3f], weather: null },
+  // spring: {
+  //   name: 'Spring', icon: '\u{1F338}', ground: [0x9fd36d, 0x7fc15a],
+  //   weather: {
+  //     label: '\u{1F338} Petals', layers: [
+  //       { n: 350, size: 0.5, fall: 0.9, sway: 0.9, drift: 0.5, color: 0xffb3cf, tex: 'petal', opacity: 0.95 },
+  //       { n: 250, size: 0.4, fall: 1.1, sway: 0.7, drift: 0.5, color: 0xffe3ee, tex: 'petal', opacity: 0.95 }
+  //     ]
+  //   }
+  // },
+  // summer: { name: 'Summer (dry)', icon: '\u2600\uFE0F', ground: [0xc2b150, 0xa59a3f], weather: null },
   autumn: {
     name: 'Autumn', icon: '\u{1F342}', ground: [0xb98a45, 0x9c6e34],
     weather: {
@@ -56,24 +56,24 @@ const THEMES = {
       ]
     }
   },
-  winter: {
-    name: 'Winter (snow)', icon: '\u2744\uFE0F', ground: [0xf5eeea, 0xe6e4e8],
-    weather: {
-      label: '\u2744\uFE0F Snow', layers: [
-        { n: 1400, size: 0.22, fall: 1.1, sway: 0.35, drift: 0, color: 0xffffff, tex: 'soft', opacity: 0.85 },   // small, far flakes
-        { n: 500, size: 0.55, fall: 1.7, sway: 0.6, drift: 0, color: 0xffffff, tex: 'soft', opacity: 0.9 }      // big fluffy flakes
-      ]
-    }
-  },
-  desert: {
-    name: 'Desert', icon: '\u{1F3DC}\uFE0F', ground: [0xe0c081, 0xcfa968],
-    weather: {
-      label: '\u{1F32C}\uFE0F Dust', layers: [
-        { n: 1100, size: 0.5, fall: 0.15, sway: 0.5, drift: 6, color: 0xe6cf9f, tex: 'soft', opacity: 0.45 },
-        { n: 300, size: 1.1, fall: 0.1, sway: 0.6, drift: 8, color: 0xd9bd86, tex: 'soft', opacity: 0.25 }
-      ]
-    }
-  }
+  // winter: {
+  //   name: 'Winter (snow)', icon: '\u2744\uFE0F', ground: [0xf5eeea, 0xe6e4e8],
+  //   weather: {
+  //     label: '\u2744\uFE0F Snow', layers: [
+  //       { n: 1400, size: 0.22, fall: 1.1, sway: 0.35, drift: 0, color: 0xffffff, tex: 'soft', opacity: 0.85 },   // small, far flakes
+  //       { n: 500, size: 0.55, fall: 1.7, sway: 0.6, drift: 0, color: 0xffffff, tex: 'soft', opacity: 0.9 }      // big fluffy flakes
+  //     ]
+  //   }
+  // },
+  // desert: {
+  //   name: 'Desert', icon: '\u{1F3DC}\uFE0F', ground: [0xe0c081, 0xcfa968],
+  //   weather: {
+  //     label: '\u{1F32C}\uFE0F Dust', layers: [
+  //       { n: 1100, size: 0.5, fall: 0.15, sway: 0.5, drift: 6, color: 0xe6cf9f, tex: 'soft', opacity: 0.45 },
+  //       { n: 300, size: 1.1, fall: 0.1, sway: 0.6, drift: 8, color: 0xd9bd86, tex: 'soft', opacity: 0.25 }
+  //     ]
+  //   }
+  // }
 };
 
 // Same colours and lighting as the approved demo (which used the classic three.js look).
@@ -135,7 +135,7 @@ function hillsAt() { return 0; }                // no hills/mountains — flat, 
 export function heightAt() { return 0; }        // the whole map sits at one flat level
 
   /* =========================================================================== */
-  export function createWorld(scene) {
+  export function createWorld(scene, placed = {}) {
 
     THREE.ColorManagement.enabled = false;
     const gltfLoader = new GLTFLoader();
@@ -311,28 +311,7 @@ scene.fog = new THREE.Fog(
     const curb2 = box(500, 0.04, ROAD_BOTTOM.width + 0.6, curbMat, 0, 0.02, ROAD_B_Z); curb2.receiveShadow = true; scene.add(curb2);
     const road2 = box(500, 0.06, ROAD_BOTTOM.width, asphalt, 0, 0.045, ROAD_B_Z); road2.receiveShadow = true; scene.add(road2);
 
-    /* ---- campus perimeter fence: a larger, rounded (chamfered) outline, with two gates ---- */
-    {
-      const postMat = lam(0xdcd6c4), railMat = lam(0xb8a67e), FH = 2, segLen = 1.0;
-      const EX0 = CR.x0 - 20, EX1 = CR.x1 + 5, EZ0 = CR.z0 - 40, EZ1 = CR.z1 + 5, CH = 4.5;
-      const poly = [
-        [EX0 + CH, EZ0], [EX1 - CH, EZ0], [EX1, EZ0 + CH], [EX1, EZ1 - CH],
-        [EX1 - CH, EZ1], [EX0 + CH, EZ1], [EX0, EZ1 - CH], [EX0, EZ0 + CH]
-      ];
-      const gates = [{ x: 6, z: EZ1, r: 2.2 }, { x: -25, z: EZ1, r: 2.2 }, { x: EX1, z: -4, r: 2.2 }, { x: EX1, z: -20, r: 2.2 }]; // south = main entrance, east = side gate
-      const nearGate = (x, z) => gates.some((g) => Math.hypot(x - g.x, z - g.z) < g.r);
-      for (let i = 0; i < poly.length; i++) {
-        const [x0, z0] = poly[i], [x1, z1] = poly[(i + 1) % poly.length];
-        const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / segLen));
-        const rot = -Math.atan2(z1 - z0, x1 - x0), segW = len / n;
-        for (let s = 0; s < n; s++) {
-          const t = (s + 0.5) / n, mxp = x0 + (x1 - x0) * t, mzp = z0 + (z1 - z0) * t;
-          if (nearGate(mxp, mzp)) continue;
-          const rail = box(segW, 0.06, 0.08, railMat, mxp, FH, mzp); rail.rotation.y = rot; rail.castShadow = true; scene.add(rail);
-          const post = box(0.1, FH, 0.1, postMat, mxp, FH / 2, mzp); post.castShadow = true; scene.add(post);
-        }
-      }
-    }
+    // (the old built-in perimeter fence was removed: fences are placed in Build mode now -> Fence)
 
     const N = 60, dm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.02, 0.09), dashMat, N * 2), d = new THREE.Object3D();
     const len = Math.hypot(rdx, rdz), ux = rdx / len, uz = rdz / len;
@@ -374,6 +353,7 @@ scene.fog = new THREE.Fog(
   const blockers = [];   // rectangles (screenshot pixels) where no trees are planted
   const places = [];     // clickable places: buildings with an id, plus the monument
   const buildingMeshes = [];
+  const bGroups = [], bPlaces = []; let curIdx = -1;      // per BUILDINGS entry: its group and its place (pin) - used by the Build-mode "Building" adjuster
   const labels = [];     // name-only tags: buildings with a name but no id (not clickable, no icon)
 
 
@@ -589,6 +569,7 @@ scene.fog = new THREE.Fog(
     );
 
     scene.add(g);
+    bGroups[curIdx] = g;
 
     // --------------------------------------------------
     // กันต้นไม้ไม่ให้เกิดในบริเวณอาคาร
@@ -943,6 +924,7 @@ scene.fog = new THREE.Fog(
       const hx = W / 2, hz = D / 2;
       attachOutline(place, [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]]);
       places.push(place);
+      bPlaces[curIdx] = place;
 
     }
 
@@ -956,13 +938,305 @@ scene.fog = new THREE.Fog(
 
   const built = {};
 
-  BUILDINGS.forEach((b) => {
+  BUILDINGS.forEach((b, i) => {
+    curIdx = i;
     const r = makeBuilding(b);
 
     if (b.id) {
       built[b.id] = r;
     }
   });
+
+  /* ---------- placeable layers: road pieces, trees, bushes, ... (placed on the page by the admin) ----------
+     Everything comes from PLACEABLES in config.js: each kind has a list of `types` (one model each).
+     An item is { x, y, s, rot, type }  (map pixels, size, degrees, which type) and is saved in the kind's data file.
+     To add a new kind of thing you only add an entry to PLACEABLES, nothing in this file.                          */
+  const ghostMat = (m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.55; c.depthWrite = false; return c; };
+  const modelCache = {};                                   // model file -> { state:'loading'|'ok'|'failed', obj, waiting:[fn] }
+  function modelFor(file, onReady) {                       // the loaded model, or null while it loads (onReady runs when it arrives)
+    let rec = modelCache[file];
+    if (!rec) {
+      rec = modelCache[file] = { state: 'loading', obj: null, waiting: [] };
+      const done = () => { const w = rec.waiting.splice(0); w.forEach((f) => f()); };
+      gltfLoader.load(`./models/${file}`,
+        (gltf) => { rec.state = 'ok'; rec.obj = gltf.scene; done(); },
+        undefined,
+        (err) => { rec.state = 'failed'; console.error('[placeables] could not load', file, err); done(); });
+    }
+    if (rec.state === 'ok') return rec.obj;
+    if (rec.state === 'loading' && onReady) rec.waiting.push(onReady);
+    return null;
+  }
+  /* ground paint: a flat shape (rect / circle / triangle) filled with a tiled picture */
+  const texLoader = new THREE.TextureLoader(), texCache = {};
+  function paintMaterial(ty, isGhost) {
+    const fallback = new THREE.Color(Number.isFinite(ty.color) ? ty.color : 0x8a9a6a).multiplyScalar(1 / GROUND_GAIN);
+    const mat = new THREE.MeshLambertMaterial({ color: fallback });
+    mat.polygonOffset = true; mat.polygonOffsetFactor = 1; mat.polygonOffsetUnits = 1;      // pushed slightly back: buildings / roads win where they touch the paint
+    if (ty.texture) {
+      let rec = texCache[ty.texture];
+      if (!rec) {
+        rec = texCache[ty.texture] = { tex: null, failed: false, waiting: [] };
+        texLoader.load('./' + ty.texture, (tx) => {
+          tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 8;
+          rec.tex = tx; rec.waiting.splice(0).forEach((f) => f(tx));
+        }, undefined, () => { rec.failed = true; console.error('[paint] could not load', ty.texture); });
+      }
+      const apply = (tx) => { mat.map = tx; mat.color.setScalar(1 / GROUND_GAIN); mat.needsUpdate = true; };
+      if (rec.tex) apply(rec.tex); else if (!rec.failed) rec.waiting.push(apply);
+    }
+    if (isGhost) { mat.transparent = true; mat.opacity = 0.6; mat.depthWrite = false; }
+    return mat;
+  }
+  // w, h in world units. The picture is stretched over the shape's box, so making the shape smaller makes the picture smaller too.
+  // `repeat` (per type, default 1) = how many times the picture is tiled across the box.
+  function paintGeometry(shape, w, h, repeat) {
+    const sh = new THREE.Shape(), a = w / 2, b = h / 2;
+    if (shape === 'circle') sh.absellipse(0, 0, a, b, 0, Math.PI * 2, false, 0);
+    else if (shape === 'triangle') { sh.moveTo(-a, -b); sh.lineTo(a, -b); sh.lineTo(0, b); sh.closePath(); }
+    else { sh.moveTo(-a, -b); sh.lineTo(a, -b); sh.lineTo(a, b); sh.lineTo(-a, b); sh.closePath(); }
+    const g = new THREE.ShapeGeometry(sh, 48);
+    const uv = g.attributes.uv, pos = g.attributes.position, r = repeat > 0 ? repeat : 1;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) / w + 0.5) * r, (pos.getY(i) / h + 0.5) * r);
+    uv.needsUpdate = true;
+    g.rotateX(-Math.PI / 2);
+    return g;
+  }
+  /* lamps: a type with  light: {...}  gets a glowing bulb and, at night, real light.
+     Only the few lamps nearest the camera get a real PointLight (a fixed pool, so the shaders never recompile). */
+  const LAMP_POOL = 6;
+  const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff0c0 });
+  const lampGlowGeo = new THREE.SphereGeometry(1, 12, 8);
+  const lamps = new Map();                                 // 'kind:id' -> { glow: Mesh, cfg }
+  const lampLights = Array.from({ length: LAMP_POOL }, () => { const l = new THREE.PointLight(0xffd9a0, 0, 10, 2); l.visible = false; scene.add(l); return l; });
+  const _lp = new THREE.Vector3(), _lamps = [];
+  function updateLamps(camera) {
+    const on = fxState.night;
+    _lamps.length = 0;
+    for (const lp of lamps.values()) {
+      lp.glow.visible = on;
+      if (!on) continue;
+      lp.glow.getWorldPosition(_lp);
+      _lamps.push({ lp, p: _lp.clone(), d: camera ? _lp.distanceToSquared(camera.position) : 0 });
+    }
+    _lamps.sort((a, b) => a.d - b.d);
+    lampLights.forEach((l, i) => {
+      const e = _lamps[i];
+      if (!e) { l.visible = false; l.intensity = 0; return; }
+      const c = e.lp.cfg;
+      l.visible = true; l.position.copy(e.p); l.position.y -= 0.05;
+      l.color.setHex(Number.isFinite(c.color) ? c.color : 0xffd9a0);
+      l.intensity = Number.isFinite(c.intensity) ? c.intensity : 12;
+      l.distance = Number.isFinite(c.distance) ? c.distance : 12;
+    });
+  }
+  const standIns = {};
+  function standIn(shape) {                                // simple shapes shown while a model loads, or when its file is missing
+    if (standIns[shape] !== undefined) return standIns[shape];
+    let g = null;
+    if (shape === 'tree') {
+      g = new THREE.Group();
+      const tg = new THREE.CylinderGeometry(0.07, 0.1, 0.8, 6); tg.translate(0, 0.4, 0); g.add(new THREE.Mesh(tg, lam(0x6b4a2b)));
+      const cg = new THREE.IcosahedronGeometry(0.62, 1); cg.translate(0, 1.15, 0); g.add(new THREE.Mesh(cg, lam(0x4f9a35)));
+    } else if (shape === 'bush') {
+      g = new THREE.Group();
+      const mk = (r, x, y, z) => { const gm = new THREE.IcosahedronGeometry(r, 1); gm.scale(1, 0.75, 1); gm.translate(x, y, z); g.add(new THREE.Mesh(gm, lam(0x4f9a35))); };
+      mk(0.4, 0, 0.3, 0); mk(0.28, 0.35, 0.22, 0.1); mk(0.28, -0.32, 0.22, -0.08);
+    }
+    return (standIns[shape] = g);
+  }
+  function makeLayer(kind, def, data) {
+    const types = (def.types && def.types.length) ? def.types : [{ id: kind, name: kind, model: def.model }];
+    const typeOf = (id) => types.find((ty) => ty.id === id) || types[0];
+    const scaleOf = (ty) => (Number.isFinite(ty.scale) ? ty.scale : (Number.isFinite(def.scale) ? def.scale : 1));
+    const stand = def.standIn !== undefined ? def.standIn : (kind === 'tree' || kind === 'bush' ? kind : null);
+    const tile = !!def.tile;                  // fences: a row of WHOLE panels (len = how many), never a cut-off piece
+    const stretch = !!def.stretch || tile;            // roads: items have a length multiplier (drawn by dragging)
+    const decal = !!def.decal;                 // ground paint: items have their own width / height (map px) instead of a model
+    const sizeOf = (ty) => ({ w: Number.isFinite(ty.w) ? ty.w : (Number.isFinite(def.w) ? def.w : 60), h: Number.isFinite(ty.h) ? ty.h : (Number.isFinite(def.h) ? def.h : 60) });
+    const root = new THREE.Group(); scene.add(root);
+    const items = new Map();                 // id -> { data: {id,x,y,s,rot,type}, obj }
+    let seq = 0, ghost = null, mark = null;
+    const template = (d) => {
+      const ty = typeOf(d.type);
+      if (ty.model) { const m = modelFor(ty.model, () => api.refresh()); if (m) return m; }
+      return standIn(stand);                 // null for kinds without a stand-in (the piece appears when its model has loaded)
+    };
+    function buildPaint(d, isGhost) {
+      const ty = typeOf(d.type);
+      const m = new THREE.Mesh(paintGeometry(ty.shape, d.w / S, d.h / S, ty.repeat), paintMaterial(ty, isGhost));
+      m.rotation.y = THREE.MathUtils.degToRad(d.rot);
+      m.receiveShadow = !isGhost; m.userData.layerId = d.id;
+      m.position.y = Math.min(Math.max(d.id, 0), 200) * 0.00002;            // later pieces lie on top of earlier ones (the whole layer is lifted a hair above the ground, see setLift)
+      const holder = new THREE.Group(); holder.add(m); holder.position.set(mx(d.x), d.dy || 0, mz(d.y));
+      return holder;
+    }
+    function build(d, isGhost) {
+      if (decal) return buildPaint(d, isGhost);
+      const tpl = template(d);
+      if (!tpl) return null;
+      const ty0 = typeOf(d.type);
+      const holder = new THREE.Group();
+      let model;
+      if (tile) {                                                  // n whole panels in a row, each `pieceLen` (model units) apart
+        const n = Math.max(1, Math.round(d.len > 0 ? d.len : 1)), pl = def.pieceLen > 0 ? def.pieceLen : 1;
+        model = new THREE.Group();
+        for (let i = 0; i < n; i++) { const c = tpl.clone(true); c.position.x = (i - (n - 1) / 2) * pl; model.add(c); }
+      } else model = tpl.clone(true);
+      model.traverse((c) => {
+        if (!c.isMesh) return;
+        c.castShadow = !isGhost; c.receiveShadow = !isGhost;
+        if (isGhost) c.material = Array.isArray(c.material) ? c.material.map(ghostMat) : ghostMat(c.material);
+        c.userData.layerId = d.id;
+      });
+      model.scale.setScalar(d.s);
+      if (stretch && !tile) model.scale.x = d.s * (d.len > 0 ? d.len : 1);       // longer / shorter along the piece's own length
+      model.rotation.y = THREE.MathUtils.degToRad(d.rot);
+      const box0 = new THREE.Box3().setFromObject(model);
+      if (def.center) { const c0 = box0.getCenter(new THREE.Vector3()); model.position.x -= c0.x; model.position.z -= c0.z; }   // e.g. road: centred on its spot
+      model.position.y -= box0.min.y;                                                                                          // sitting on the ground
+      holder.add(model); holder.position.set(mx(d.x), d.dy || 0, mz(d.y));      // dy = raised (+) or sunk (-) from the ground
+      if (ty0.light && !isGhost) {                                   // glowing bulb (the real light is added in updateLamps)
+        const c = ty0.light, g = new THREE.Mesh(lampGlowGeo, c.glowColor !== undefined ? new THREE.MeshBasicMaterial({ color: c.glowColor }) : lampGlowMat);
+        const r = Number.isFinite(c.size) ? c.size : 0.3;
+        g.scale.setScalar(r);
+        g.position.set(Number.isFinite(c.x) ? c.x : 0, Number.isFinite(c.y) ? c.y : (box0.max.y - box0.min.y) / d.s, Number.isFinite(c.z) ? c.z : 0);
+        g.raycast = () => {}; g.visible = fxState.night;
+        model.add(g); holder.userData.lamp = { glow: g, cfg: c };
+      }
+      return holder;
+    }
+    function fresh(d) {
+      const it = items.get(d.id); if (!it) return;
+      if (it.obj) root.remove(it.obj);
+      lamps.delete(kind + ':' + d.id);
+      it.obj = build(it.data, false); if (it.obj) { root.add(it.obj); if (it.obj.userData.lamp) lamps.set(kind + ':' + d.id, it.obj.userData.lamp); }
+      if (mark && mark.id === d.id) api.highlight(d.id);
+    }
+    const api = {
+      kind, file: def.file, types,
+      typeScale(id) { return scaleOf(typeOf(id)); },
+      decal, stretch, tile, typeSize(id) { return sizeOf(typeOf(id)); },
+      setLift(v) { if (decal) root.position.y = v; },
+      get defaults() { return { s: scaleOf(types[0]), w: def.w, h: def.h }; },
+      get list() {
+        return [...items.values()].map((it) => {
+          const d = it.data, o = decal ? { x: d.x, y: d.y, w: d.w, h: d.h, s: 1, rot: d.rot, type: d.type } : { x: d.x, y: d.y, s: d.s, rot: d.rot, type: d.type };
+          o.dy = d.dy || 0; if (stretch) o.len = d.len > 0 ? d.len : 1;
+          return o;
+        });
+      },
+      ids() { return [...items.keys()]; },
+      get(id) { const it = items.get(id); return it ? { ...it.data } : null; },
+      add(p) {
+        const ty = typeOf(p.type);
+        const d = { id: ++seq, x: +p.x, y: +p.y, s: +p.s || scaleOf(ty), rot: +p.rot || 0, type: ty.id };
+        d.dy = +p.dy || 0; if (stretch) d.len = +p.len > 0 ? +p.len : 1;
+        if (decal) { const z = sizeOf(ty); d.s = 1; d.w = +p.w || z.w; d.h = +p.h || z.h; }
+        items.set(d.id, { data: d, obj: null }); fresh(d); return d.id;
+      },
+      update(id, patch) { const it = items.get(id); if (it) { Object.assign(it.data, patch); fresh(it.data); } },
+      remove(id) { const it = items.get(id); if (!it) return; if (it.obj) root.remove(it.obj); lamps.delete(kind + ':' + id); items.delete(id); if (mark && mark.id === id) api.highlight(null); },
+      set(list) { for (const id of [...items.keys()]) api.remove(id); (list || []).forEach((p) => api.add(p)); },
+      refresh() { for (const it of items.values()) fresh(it.data); if (ghost) { root.remove(ghost.obj); ghost = null; } },       // a model finished loading
+      // translucent preview that follows the cursor while placing (null = hide)
+      ghost(p) {
+        if (!p || (!decal && !template({ type: p.type }))) { if (ghost) { root.remove(ghost.obj); ghost = null; } return; }
+        if (ghost && ghost.s === p.s && ghost.rot === p.rot && ghost.type === p.type && ghost.w === p.w && ghost.h === p.h && ghost.dy === p.dy && ghost.len === p.len) { ghost.obj.position.set(mx(p.x), p.dy || 0, mz(p.y)); return; }   // same piece: just move it
+        if (ghost) root.remove(ghost.obj);
+        const o = build({ id: -1, x: p.x, y: p.y, s: p.s, rot: p.rot, type: p.type, w: p.w, h: p.h, dy: p.dy, len: p.len }, true); if (!o) return;
+        ghost = { obj: o, s: p.s, rot: p.rot, type: p.type, w: p.w, h: p.h, dy: p.dy, len: p.len }; root.add(o);
+      },
+      // which item is under the pointer (raycaster already aimed by the viewer)
+      pickAt(raycaster) {
+        const objs = []; for (const it of items.values()) if (it.obj) objs.push(it.obj);
+        const hit = raycaster.intersectObjects(objs, true)[0];
+        return hit && hit.object.userData.layerId !== undefined ? hit.object.userData.layerId : null;
+      },
+      highlight(id) {                                         // outline box around one item (null = none)
+        if (mark) { scene.remove(mark.box); mark = null; }
+        const it = id != null ? items.get(id) : null; if (!it) return;
+        if (!it.obj) { mark = { id, box: new THREE.Group() }; return; }
+        const bx = new THREE.Box3Helper(new THREE.Box3().setFromObject(it.obj), 0xffd34d);
+        scene.add(bx); mark = { id, box: bx };
+      },
+      // the text of the data file for the current items
+      exportFile() {
+        const f = (v) => String(Math.round(v * 100) / 100);
+        const rows = api.list.map((p) => '  { x: ' + f(p.x) + ', y: ' + f(p.y) + ', '
+          + (decal ? 'w: ' + f(p.w) + ', h: ' + f(p.h) : 's: ' + f(p.s)) + ', rot: ' + f(p.rot) + ', type: \'' + p.type + '\''
+          + (stretch ? ', len: ' + f(p.len) : '') + (p.dy ? ', dy: ' + f(p.dy) : '') + ' },').join('\n');
+        const what = (decal ? 'w, h = width and height in map pixels' : 's = size') + (stretch ? ',  len = length multiplier' : '') + ',  dy = raised(+)/sunk(-) from the ground';
+        return `// ${kind} items on the map. Written by the page (admin -> Build mode -> Download).\n//   x, y = position in map pixels,  ${what},  rot = turn in degrees,  type = which type (see PLACEABLES in config.js)\nexport default [\n` + rows + '\n];\n';
+      }
+    };
+    (data || []).forEach((p) => api.add(p));
+    // no scenery trees right on a placed item
+    const pad = Number.isFinite(def.clearance) ? def.clearance : 15;
+    if (!decal) (data || []).forEach((p) => blockers.push(def.w && def.h ? [p.x - def.w / 2 - 8, p.y - def.h / 2 - 8, def.w + 16, def.h + 16] : [p.x - pad, p.y - pad, pad * 2, pad * 2]));
+    return api;
+  }
+  /* ---------- Build-mode "Building": adjust the buildings listed in BUILDINGS (move, turn, resize, raise / sink) ----------
+     Nothing is added: every building from config.js is an item (its number in the list).  Only the ones you changed are written
+     to the data file, as  { i: <number>, x, y, s, rot, dy }  = shift in map pixels, size multiplier, extra turn in degrees, raise(+)/sink(-). */
+  function makeBuildingAdjust(kind, def, data) {
+    const state = BUILDINGS.map(() => ({ x: 0, y: 0, s: 1, rot: 0, dy: 0 }));
+    const types = [{ id: 'building', name: 'Building' }];
+    const isZero = (st) => !st.x && !st.y && st.s === 1 && !st.rot && !st.dy;
+    let mark = null;
+    function apply(i) {
+      const g = bGroups[i]; if (!g) return;
+      const st = state[i], p = bPlaces[i];
+      if (!g.userData.base) g.userData.base = g.position.clone();
+      const b = g.userData.base, ddx = st.x / S, ddz = st.y / S;
+      g.position.set(b.x + ddx, st.dy, b.z + ddz); g.rotation.y = THREE.MathUtils.degToRad(st.rot); g.scale.setScalar(st.s);
+      if (p) {                                                   // the pin, click box and outline follow the move
+        if (!p.__b) p.__b = { hit: p.hit ? p.hit.position.clone() : null, hl: p.highlight ? p.highlight.position.clone() : null, an: p.anchor.clone() };
+        if (p.hit && p.__b.hit) p.hit.position.set(p.__b.hit.x + ddx, p.__b.hit.y + st.dy, p.__b.hit.z + ddz);
+        if (p.highlight && p.__b.hl) p.highlight.position.set(p.__b.hl.x + ddx, p.__b.hl.y + st.dy, p.__b.hl.z + ddz);
+        p.anchor.set(p.__b.an.x + ddx, p.__b.an.y + st.dy, p.__b.an.z + ddz);
+      }
+      if (mark && mark.id === i) api.highlight(i);
+    }
+    const row = (i) => ({ i, id: i, x: state[i].x, y: state[i].y, s: state[i].s, rot: state[i].rot, dy: state[i].dy, type: 'building' });
+    const api = {
+      kind, file: def.file, types, adjust: true, decal: false, stretch: false,
+      typeScale() { return 1; }, typeSize() { return {}; }, setLift() {}, refresh() {},
+      get defaults() { return { s: 1 }; },
+      get list() { return state.map((st, i) => (isZero(st) ? null : row(i))).filter(Boolean); },
+      ids() { return state.map((st, i) => i).filter((i) => bGroups[i]); },
+      get(id) { return state[id] ? row(id) : null; },
+      add() { return null; },
+      update(id, patch) { if (!state[id]) return; const st = state[id]; ['x', 'y', 's', 'rot', 'dy'].forEach((k) => { if (patch[k] !== undefined) st[k] = +patch[k]; }); apply(id); },
+      remove(id) { if (!state[id]) return; Object.assign(state[id], { x: 0, y: 0, s: 1, rot: 0, dy: 0 }); apply(id); },     // "delete" = back to the original
+      set(list) {
+        state.forEach((st, i) => { Object.assign(st, { x: 0, y: 0, s: 1, rot: 0, dy: 0 }); });
+        (list || []).forEach((r) => { const st = state[r.i]; if (st) Object.assign(st, { x: +r.x || 0, y: +r.y || 0, s: +r.s > 0 ? +r.s : 1, rot: +r.rot || 0, dy: +r.dy || 0 }); });
+        state.forEach((st, i) => apply(i));
+      },
+      ghost() {},
+      pickAt(raycaster) {
+        const gs = bGroups.filter(Boolean), hit = raycaster.intersectObjects(gs, true)[0];
+        if (!hit) return null;
+        let o = hit.object; while (o && !bGroups.includes(o)) o = o.parent;
+        return o ? bGroups.indexOf(o) : null;
+      },
+      highlight(id) {
+        if (mark) { scene.remove(mark.box); mark = null; }
+        const g = id != null ? bGroups[id] : null; if (!g) return;
+        const bx = new THREE.Box3Helper(new THREE.Box3().setFromObject(g), 0xffd34d); scene.add(bx); mark = { id, box: bx };
+      },
+      exportFile() {
+        const f = (v) => String(Math.round(v * 100) / 100);
+        const rows = api.list.map((r) => `  { i: ${r.i}, x: ${f(r.x)}, y: ${f(r.y)}, s: ${f(r.s)}, rot: ${f(r.rot)}, dy: ${f(r.dy)} },   // ${BUILDINGS[r.i].model || BUILDINGS[r.i].name || ''}`).join('\n');
+        return `// ${kind} changes. Written by the page (admin -> Build mode -> Download).\n//   i = the building's number in BUILDINGS (config.js, first one = 0),  x, y = shift in map pixels,  s = size multiplier,\n//   rot = extra turn in degrees,  dy = raised(+) / sunk(-) from the ground\nexport default [\n` + rows + '\n];\n';
+      }
+    };
+    api.set(data);
+    return api;
+  }
+  const placeables = {};
+  Object.entries(CFG.PLACEABLES || {}).forEach(([kind, def]) => { placeables[kind] = def.adjust ? makeBuildingAdjust(kind, def, placed[kind]) : makeLayer(kind, def, placed[kind]); });
 
   /* ---------- trees (instanced) ---------- */
   const dummy = new THREE.Object3D();
@@ -1424,6 +1698,9 @@ scene.fog = new THREE.Fog(
       }
       c.m.rotation.y = -Math.atan2(fz, fx);
     }
+    updateLamps(camera);
+    { const lift = 0.006 + (camera ? camera.position.y : 0) * 0.00012;   // paint lies a hair above the ground, a little more when seen from far away (depth precision)
+      for (const k in placeables) placeables[k].setLift(lift); }
     fireworks.update(dt, time, camera);
     weather.update(dt, time, camera);
     boat.position.y = LAKE.waterY + Math.sin(time * 1.3) * 0.05; boat.rotation.z = Math.sin(time * 1.1) * 0.05; boat.rotation.y = 0.5 + Math.sin(time * 0.2) * 0.2;
@@ -1488,5 +1765,5 @@ scene.fog = new THREE.Fog(
     document.body.appendChild(bar);
   }
 
-  return { places, buildingMeshes, labels, update, effects, setHighlight };
+  return { places, buildingMeshes, labels, update, effects, setHighlight, placeables, roads: placeables.road };
 }

@@ -44,91 +44,105 @@ export const GPS = {
   defaultName: 'You'     // name on the marker (visitors are asked for their own name)
 };
 
+
+
 // ---------------------------------------------------------------------------
-// Inner campus road pieces (block1.glb).  One row per piece: [x, y, scale, rot]
-//   x, y  = screenshot pixels,  scale = modelScale,  rot = Math.PI / rot
+// Things the admin can place on the map (menu button -> Admin -> Build mode).  One entry per KIND.
+//   label / icon : the button in Build mode
+//   file         : this kind's data file next to this one (the page writes it: Build mode -> Download).
+//                  It does not have to exist yet.
+//   scale        : starting size when placing  (a type can have its own `scale`)
+//   snap         : grid size in map pixels while placing
+//   types        : the choices for this kind, one model each.  id = a short name that is saved in the data file
+//                  (don't rename it later), name = shown on the button, model = file inside /models.
+//                  With more than one type, Build mode shows a button for each.
+//   w, h         : (road) footprint in map pixels, also used to keep scenery trees off it
+//   center       : true = the model is centred on the clicked spot (roads); trees usually stand on their trunk
+//   clearance    : how far (map pixels) the random scenery trees keep away from each item
+//
+// To add a NEW kind (rocks, lamps, benches ...): copy one entry, give it a new name, label, file and models.
+// To add another TYPE of tree: add one line to `types` of `tree`.
 // ---------------------------------------------------------------------------
-const ROAD_PIECES = [
-  [380, 470, 0.12, 2],
-  [380, 580, 0.12, 2],
-  [380, 340, 0.12, 2],
-  [380, 218, 0.12, 2],
-  [320, 160, 0.1, 1],
-  [290, 110, 0.1, 2],
-  [260, 110, 0.1, 3],
-  [225, 215, 0.1, 2.1],
-  [220, 270, 0.1, 2.1],
-  [240, 60, 0.08, 1],
-  [190, 60, 0.08, 1],
-  [310, 335, 0.1, 1],
-  [200, 333, 0.1, 1.01],
-  [115, 332, 0.1, 1],
-  [290, 0, 0.1, 2],
-  [290, -100, 0.1, 2],
-  [290, -170, 0.1, 2],
-  [240, -190, 0.1, -1.02],
-  [240, -230, 0.1, 1.1],
-  [130, -250, 0.1, 1.01],
-  [50, -250, 0.1, 1],
-  [130, -181, 0.1, -1.03],
-  [130, -210, 0.07, 2],
-  [23, -174, 0.1, -1.01],
-  [-20, -225, 0.08, 2.09],
-  [335, -260, 0.05, 2],
-  [335, -305, 0.05, 2],
-  [335, -360, 0.05, 2],
-  [335, -420, 0.05, 2],
-  [335, -460, 0.05, 2],
-  [335, -425, 0.05, 2],
-  [335, -490, 0.05, 2],
-  [335, -530, 0.05, 2],
-  [335, -590, 0.05, 2],
-  [335, -640, 0.05, 2],
-  [300, -560, 0.05, 1],
-  [240, -560, 0.05, 1],
-  [185, -560, 0.05, 1],
-  [130, -560, 0.05, 1],
-  [80, -560, 0.05, 1],
-  [20, -560, 0.05, 1],
-  [-15, -500, 0.1, 2],
-  [-15, -390, 0.1, 2],
-  [-15, -295, 0.1, 2],
-  [240, -160, 0.04, -1.5],
-  [350, -215, 0.1, 1],
-  [460, -215, 0.1, 1],
-  [570, -215, 0.1, 1],
-  [610, -215, 0.1, 1],
-  [-50, -260, 0.1, 1.04],
-  [-150, -268, 0.1, 1.01],
-  [-190, -270, 0.1, 1.01],
-  [-250, -285, 0.05, 1.11],
-  [-300, -301, 0.05, 1.11],
-  [-350, -317, 0.05, 1.11],
-  [-400, -333, 0.05, 1.11],
-  [-450, -349, 0.05, 1.11],
-  [-500, -365, 0.05, 1.11],
-  [-550, -381, 0.05, 1.11],
-  [-600, -397, 0.05, 1.11],
-  [-450, -320, 0.05, 2],
-  [-260, -230, 0.1, 2],
-  [-260, -120, 0.1, 2],
-  [-300, -230, 0.05, 1],
-  [-260, -10, 0.1, 2],
-  [-260, 100, 0.1, 2],
-  [-260, 210, 0.1, 2],
-  [-260, 320, 0.1, 2],
-  [-260, 430, 0.1, 2],
-  [-260, 540, 0.1, 2],
-  [-260, 590, 0.1, 2],
+// Pictures for ground paint.  file = path from the page (campus.html);  repeat = how many times the picture is tiled across
+// one shape (1 = the whole picture fits the shape, so it grows / shrinks with it; 3 = a 3x3 pattern);  color = shown if the picture is missing.
+const PAINT_TEXTURES = [
+  { id: 'grass',    name: 'Grass',    file: 'textures/grass.jpg',    repeat: 1, color: 0x6aa84f },
+  { id: 'concrete', name: 'Concrete', file: 'textures/images.jpeg', repeat: 1, color: 0xb0aca4 },
+  { id: 'stone',  name: 'Stone',  file: 'textures/images1.jpeg',  repeat: 1, color: 0x9a9a96 },
+  // { id: 'sand', name: 'Sand', file: 'textures/sand.jpg', repeat: 1, color: 0xd9c38b },
+];
+const PAINT_SHAPES = [
+  { id: 'rect', icon: '▭' }, { id: 'circle', icon: '◯' }, { id: 'triangle', icon: '△' }
 ];
 
-const road = (x, y, s, r) => ({
-  model: 'block1.glb',
-  modelScale: s,
-  modelRotation: Math.PI / r,
-  modelYOffset: 0,
-  x, y, w: 78, h: 38, f: 0, flat: true
-});
+export const PLACEABLES = {
+  road: {
+    label: 'Road', icon: '🛣', file: 'roads-data.js', snap: 10, scale: 0.1, center: true, w: 78, h: 38, stretch: true,
+    types: [{ id: 'road', name: 'Road', model: 'Block1.glb' }]
+  },
+  tree: {
+    label: 'Tree', icon: '🌳', file: 'trees-data.js', snap: 5, scale: 0.25, clearance: 15,
+    types: [
+      { id: 'tree1', name: 'Tree 1', model: 'trees/Tree1.glb' },
+      { id: 'tree2', name: 'Tree 2', model: 'trees/Tree2.glb' },
+      { id: 'tonmai1', name: 'Tonmai 1', model: 'trees/ton-mai1.glb', scale: 1 },
+      { id: 'tonmai2', name: 'Tonmai 2', model: 'trees/ton-mai2.glb', scale: 1 }
+      // { id: 'pine', name: 'Pine', model: 'trees/Pine.glb', scale: 0.4 },
+    ]
+  },
+  bush: {
+    label: 'Bush', icon: '🌿', file: 'bush-data.js', snap: 5, scale: 0.5, clearance: 15,
+    types: [{ id: 'bush1', name: 'Bush 1', model: 'bush/bush.glb' }]
+  },
+
+  // Hedge: a green block you place by tapping its START and then its END (it stretches between the two).
+  // model = a 4-unit-long block; w = how long (map px) one piece is at the starting `scale` (4 x 0.5 x 20 = 40).
+  hedge: {
+    label: 'Hedge', icon: '🟩', file: 'hedge-data.js', snap: 5, scale: 0.5, stretch: true, w: 40, h: 12,
+    types: [{ id: 'hedge1', name: 'Hedge 1', model: 'bush/hedge.glb' }]
+  },
+
+  // Fence: wrought-iron panels. Tap where it STARTS, then tap where it ENDS: it fills the way with WHOLE panels
+  // (the end moves to the nearest full panel, nothing is cut or stretched).
+  //   pieceLen = distance (model units) between two panels;  w = that distance in map px at the starting scale (1.9 x 0.25 x 20 = 9.5)
+  fence: {
+    label: 'Fence', icon: '🚧', file: 'fence-data.js', snap: 5, scale: 0.25, tile: true, pieceLen: 1.9, w: 9.5, h: 3,
+    types: [{ id: 'fence1', name: 'Iron fence', model: 'Fences/fence.glb' }]
+  },
+
+  light: {
+    label: 'Light', icon: '💡', file: 'lights-data.js', snap: 5, scale: 0.5, clearance: 15,
+    types: [
+      { id: 'light1', name: 'Light 1', model: 'lights/Light.glb', light: { x: 2.61, y: 5.75, z: 0, color: 0xffd9a0, intensity: 12, distance: 12, size: 0.3 } },
+      { id: 'light2', name: 'Light 2', model: 'lights/Light2.glb', light: { x: 2.61, y: 5.75, z: 0, color: 0xffd9a0, intensity: 12, distance: 12, size: 0.3 } },
+    ]
+  },
+  // The buildings listed in BUILDINGS below: in Build mode you can move, turn, resize and raise / sink them.
+  // Only what you change is saved (buildings-data.js); the BUILDINGS list itself stays as it is.
+  building: { label: 'Building', icon: '🏢', file: 'buildings-data.js', adjust: true, snap: 5 },
+  // Ground paint: shapes filled with a picture, laid flat on the ground (for spots the ground theme can't colour).
+  // To add a picture: put it in textures/ and add ONE line to PAINT_TEXTURES.  To add a shape: add it to PAINT_SHAPES.
+  paint: {
+    label: 'Paint', icon: '🎨', file: 'paint-data.js', snap: 5, decal: true, w: 60, h: 60,
+    types: PAINT_TEXTURES.flatMap((tx) => PAINT_SHAPES.map((sh) => ({
+      id: tx.id + '-' + sh.id, name: tx.name + ' ' + sh.icon, shape: sh.id, texture: tx.file, repeat: tx.repeat, color: tx.color
+    })))
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Admin accounts (menu button -> Admin).  hash = SHA-256 of  "name:password".
+// To make a hash, open the page, press F12, paste this in the Console (change NAME and PASSWORD):
+//   crypto.subtle.digest('SHA-256', new TextEncoder().encode('NAME:PASSWORD')).then(b => console.log([...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')))
+// The starting account is   admin / nuol-admin   -> CHANGE IT before you publish.
+// NOTE: this only unlocks the editor in the visitor's own browser. Nobody can change the real site
+// from there: the site only changes when YOU upload a new roads-data.js.
+// ---------------------------------------------------------------------------
+export const ADMIN = {
+  users: [
+    { name: 'admin', hash: '01119a034b26a01dd7d19ac015bc1cc22a2dfe1efbaf2cdce597345ba185dd76' }
+  ]
+};
 
 // Buildings.  Only entries with an `id` are clickable places (pin + button + info panel).
 //   f      = number of floors
@@ -627,14 +641,7 @@ export const BUILDINGS = [
   },
 
 
-  // ---- Inner campus roads --------------------------------------------------
-  // One road piece = one short row:  [x, y, scale, rot]
-  //   x, y  = screenshot pixels (same as buildings)
-  //   scale = size of the road model (modelScale)
-  //   rot   = angle divisor: the piece is turned by Math.PI / rot
-  //           (1 = 180deg, 2 = 90deg, -2 = -90deg, 3 = 60deg ...)
-  // To add a road just add one row to ROAD_PIECES at the top of this file.
-  ...ROAD_PIECES.map(([x, y, s, r]) => road(x, y, s, r)),
+  // (inner campus road pieces are no longer listed here: see ROADS below and js/roads-data.js)
 
   // Decorative buildings (no id = not clickable)
   // { x: 156, y: 205, w: 38, h: 34, f: 2, flat: true, roof: 0xd9d4c8, wall: 0xf4f1ea },

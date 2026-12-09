@@ -236,3 +236,44 @@ body {
   background: rgba(255,255,255,0.7); color: inherit; font: 500 14px/1.2 'Fredoka', 'Kanit', 'Noto Sans Lao', system-ui, sans-serif;
 }
 .lang-opt.on { background: #16203a; color: #fff; border-color: #16203a; }
+
+/* ---------- admin: login block (inside the hamburger menu) + build toolbar ---------- */
+.menu-title-admin { margin-top: 10px; }
+.admin-sec { display: flex; flex-direction: column; gap: 6px; }
+.admin-btn {
+  cursor: pointer; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; padding: 8px 10px; text-align: left;
+  background: rgba(255,255,255,0.7); color: inherit; font: 500 14px/1.2 'Fredoka', 'Kanit', 'Noto Sans Lao', system-ui, sans-serif;
+}
+.admin-btn.on, .admin-btn.go { background: #16203a; color: #fff; border-color: #16203a; }
+.admin-btn.ghost { background: transparent; }
+.admin-form { display: flex; flex-direction: column; gap: 6px; }
+.admin-form input {
+  border: 1px solid rgba(0,0,0,0.18); border-radius: 10px; padding: 8px 10px; font: 500 14px/1.2 inherit; background: #fff; color: #16203a; min-width: 0;
+}
+.admin-msg { margin: 0; font-size: 12.5px; color: #b3261e; min-height: 0; }
+.admin-msg:empty { display: none; }
+.admin-who { margin: 0 4px; font-size: 13px; color: var(--card-muted); }
+
+.build-bar {
+  position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 40;
+  width: min(680px, calc(100vw - 24px)); padding: 10px; display: flex; flex-direction: column; gap: 8px;
+}
+.build-bar[hidden] { display: none; }
+.bb-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.bb-row[hidden] { display: none; }
+.bb-btn {
+  cursor: pointer; border: 1px solid rgba(0,0,0,0.14); border-radius: 999px; padding: 7px 12px; min-height: 36px;
+  background: rgba(255,255,255,0.8); color: inherit; font: 500 13.5px/1.1 'Fredoka', 'Kanit', 'Noto Sans Lao', system-ui, sans-serif;
+}
+.bb-btn:disabled { opacity: 0.4; cursor: default; }
+.bb-btn.on { background: #16203a; color: #fff; border-color: #16203a; }
+.bb-btn.primary { background: #1e88e5; color: #fff; border-color: #1e88e5; }
+.bb-btn.danger { color: #b3261e; }
+.bb-btn.ghost { margin-left: auto; }
+.bb-btn.nudge { min-width: 40px; }
+.bb-status { margin: 0; font-size: 12.5px; color: var(--card-muted); line-height: 1.35; }
+.bb-status.dirty { color: #b25e00; }
+body.building #pins .pin, body.building .me-pin { pointer-events: none; }
+body.building[data-tool="place"] #stage { cursor: crosshair; }
+body.building[data-tool="select"] #stage, body.building[data-tool="delete"] #stage { cursor: pointer; }
+.bb-row .kind { flex: 1; }
