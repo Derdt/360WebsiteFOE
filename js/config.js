@@ -78,7 +78,7 @@ const PAINT_SHAPES = [
 export const PLACEABLES = {
   road: {
     label: 'Road', icon: '🛣', file: 'roads-data.js', snap: 10, scale: 0.1, center: true, w: 78, h: 38, stretch: true,
-    types: [{ id: 'road', name: 'Road', model: 'Block1.glb' }]
+    types: [{ id: 'road', name: 'Road', model: 'block1.glb' }]
   },
   tree: {
     label: 'Tree', icon: '🌳', file: 'trees-data.js', snap: 5, scale: 0.25, clearance: 15,
@@ -341,7 +341,7 @@ export const BUILDINGS = [
   { 
     id:'Football',
     name: 'Field of football',
-    short: 'Football',
+    short: 'Field of Football',
     icon: 'book',
     pinHeight: 0,        // pin icon height: + higher, - lower
 
@@ -361,7 +361,7 @@ export const BUILDINGS = [
   { 
     id:'Basketball',
     name: 'Field of basketball',
-    short: 'Basketball',
+    short: 'Field of Basketball',
     icon: 'book',
     pinHeight: 0,        // pin icon height: + higher, - lower
 
@@ -475,7 +475,7 @@ export const BUILDINGS = [
 
   { 
 
-    model: 'Road_building.glb',
+    model: 'Road_Building.glb',
 
     modelScale: 0.22,
     modelRotation:Math.PI / -2,
@@ -510,7 +510,7 @@ export const BUILDINGS = [
     modelRotation: 0,
     modelYOffset: 0,
 
-    model: 'ASIVA1_UD.glb',
+    model: 'Asiva1_UD.glb',
 
     x: 298, y: 430, w: 78, h: 38, f: 2, flat: true,
 
