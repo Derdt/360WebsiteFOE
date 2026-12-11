@@ -139,7 +139,16 @@ export function heightAt() { return 0; }        // the whole map sits at one fla
   export function createWorld(scene, placed = {}) {
 
     THREE.ColorManagement.enabled = false;
-    const gltfLoader = new GLTFLoader();
+    // Everything the page downloads (models, textures) is counted here, for the loading screen.
+    const loading = { total: 0, loaded: 0, failed: [], done: false, subs: [] };
+    const loadEmit = () => loading.subs.forEach((f) => f(loading));
+    const loadMgr = new THREE.LoadingManager();
+    loadMgr.onStart = loadMgr.onProgress = (url, l, t) => { loading.loaded = l; loading.total = t; loadEmit(); };
+    loadMgr.onError = (url) => { loading.failed.push(url); };
+    loadMgr.onLoad = () => { loading.done = true; loadEmit(); };
+    loading.onChange = (f) => { loading.subs.push(f); };
+    loading.check = () => { if (loading.total === 0 && !loading.done) { loading.done = true; loadEmit(); } };     // nothing to download
+    const gltfLoader = new GLTFLoader(loadMgr);
     const rnd = mulberry32(20260921);
     const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
     const box = (w, h, d, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; };
@@ -147,7 +156,7 @@ export function heightAt() { return 0; }        // the whole map sits at one fla
 
     // Effect switches (night / fireworks / snow). The last choice is remembered in the browser.
     const FX_KEY = 'campus-effects-v1';
-    const fxState = { night: !!FX.night, fireworks: !!FX.fireworks, weather: !!FX.weather, theme: THEMES[FX.theme] ? FX.theme : (THEMES.grass ? 'grass' : Object.keys(THEMES)[0]) };
+    const fxState = { night: !!FX.night, fireworks: !!FX.fireworks, weather: !!FX.weather, timeMode: ['classic', 'real', 'hour'].includes(FX.timeMode) ? FX.timeMode : 'classic', hour: 12, theme: THEMES[FX.theme] ? FX.theme : (THEMES.grass ? 'grass' : Object.keys(THEMES)[0]) };
     if (FX.remember) {
       try {
         const saved = JSON.parse(localStorage.getItem(FX_KEY) || 'null');
@@ -155,6 +164,8 @@ export function heightAt() { return 0; }        // the whole map sits at one fla
           for (const k of ['night', 'fireworks', 'weather']) if (typeof saved[k] === 'boolean') fxState[k] = saved[k];
           if (saved.weather === undefined && typeof saved.snow === 'boolean') fxState.weather = saved.snow;   // older saved name
           if (THEMES[saved.theme]) fxState.theme = saved.theme;
+          if (['classic', 'real', 'hour'].includes(saved.timeMode)) fxState.timeMode = saved.timeMode;
+          if (Number.isFinite(saved.hour)) fxState.hour = Math.min(24, Math.max(0, saved.hour));
         }
       } catch (e) { /* no storage available: just use the defaults */ }
     }
@@ -257,8 +268,31 @@ scene.fog = new THREE.Fog(
       disc: [0xeef2ff, 1], halo: [0xbcd0ff, 150, 0.65], stars: true, clouds: [0x1a2240, 0x232d52]
     }
   };
+  // k = 0 (full day) .. 1 (full night); in between = dusk / dawn (colours are blended, with a warm tint)
+  const mixN = (a, b, k) => a + (b - a) * k, mixA = (a, b, k) => a.map((v, i) => mixN(v, b[i], k));
+  const mixC = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k).getHex();
+  function blendTime(k) {
+    const D = TIME.day, N = TIME.night;
+    if (k <= 0) return D; if (k >= 1) return N;
+    const w = Math.sin(Math.PI * k), warm = [1.0, 0.52, 0.30];                     // w = how "sunset" it is
+    const sky = D.sky.map((c, i) => mixA(c, N.sky[i], k));
+    sky[0] = mixA(sky[0], warm, w * 0.55); sky[1] = mixA(sky[1], [0.92, 0.46, 0.38], w * 0.3);
+    return {
+      sky, g1: mixA(D.g1, N.g1, k), p1: mixN(D.p1, N.p1, k), g2: mixA(D.g2, N.g2, k), p2: mixN(D.p2, N.p2, k),
+      fog: mixC(mixC(D.fog, N.fog, k), 0xe8a37a, w * 0.3),
+      hemi: [mixC(D.hemi[0], N.hemi[0], k), mixC(D.hemi[1], N.hemi[1], k), mixN(D.hemi[2], N.hemi[2], k)],
+      amb: [mixC(D.amb[0], N.amb[0], k), mixN(D.amb[1], N.amb[1], k)],
+      sun: [mixC(mixC(D.sun[0], N.sun[0], k), 0xffb070, w * 0.6), mixN(D.sun[1], N.sun[1], k * k)],
+      disc: [mixC(mixC(D.disc[0], N.disc[0], k), 0xffc080, w * 0.7), mixN(D.disc[1], N.disc[1], k)],
+      halo: [mixC(mixC(D.halo[0], N.halo[0], k), 0xffa860, w * 0.6), mixN(D.halo[1], N.halo[1], k), mixN(D.halo[2], N.halo[2], k)],
+      stars: k > 0.5, clouds: [mixC(mixC(D.clouds[0], N.clouds[0], k), 0xf3b99a, w * 0.35), mixC(D.clouds[1], N.clouds[1], k)]
+    };
+  }
+  let nightK = fxState.night ? 1 : 0;                       // the current day..night mix (also decides when lamps turn on)
   function applyTime(night) {
-    const T = night ? TIME.night : TIME.day;
+    const k = typeof night === 'number' ? night : (night ? 1 : 0);
+    nightK = k;
+    const T = blendTime(k);
     ['c0', 'c1', 'c2', 'c3'].forEach((k, i) => skyUniforms[k].value.set(T.sky[i][0], T.sky[i][1], T.sky[i][2]));
     skyUniforms.g1.value.set(T.g1[0], T.g1[1], T.g1[2]); skyUniforms.g2.value.set(T.g2[0], T.g2[1], T.g2[2]);
     skyUniforms.p1.value = T.p1; skyUniforms.p2.value = T.p2;
@@ -272,7 +306,7 @@ scene.fog = new THREE.Fog(
     if (cloudMats.length >= 2) { cloudMats[0].color.setHex(T.clouds[0]); cloudMats[1].color.setHex(T.clouds[1]); }
     const oc = (THEMES[fxState.theme] && THEMES[fxState.theme].overcast) || 0;      // rainy theme: grey, dim sky
     if (oc) {
-      const grey = night ? [0.045, 0.055, 0.085] : [0.60, 0.65, 0.70], mix = (c, k) => c.map((v, i) => v + (grey[i] - v) * k);
+      const grey = k > 0.5 ? [0.045, 0.055, 0.085] : [0.60, 0.65, 0.70], mix = (c, k) => c.map((v, i) => v + (grey[i] - v) * k);
       ['c0', 'c1', 'c2', 'c3'].forEach((k, i) => { const m = mix(T.sky[i], oc * 0.9); skyUniforms[k].value.set(m[0], m[1], m[2]); });
       skyUniforms.g1.value.multiplyScalar(1 - oc * 0.8); skyUniforms.g2.value.multiplyScalar(1 - oc * 0.9);
       const tint = (hex, k) => { const c = new THREE.Color(hex); return c.lerp(new THREE.Color(grey[0], grey[1], grey[2]), k); };
@@ -282,7 +316,41 @@ scene.fog = new THREE.Fog(
       if (cloudMats.length >= 2) { cloudMats[0].color.copy(tint(T.clouds[0], oc * 0.75)); cloudMats[1].color.copy(tint(T.clouds[1], oc * 0.75)); }
     }
   }
-  applyTime(fxState.night);
+  /* ---------- clock: the sun and the light can follow the real time (or a time you pick) ----------
+     timeMode  'classic' = the Day / Night button (as before)   'real' = the visitor's clock   'hour' = the slider            */
+  const sunHome = sunDir.clone(), sunLightHome = sun.position.clone();
+  const SUNRISE = 6, SUNSET = 18, FADE = 0.75;                             // hours; dusk / dawn last about 1.5 h around them
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function nightnessAt(h) {                                                // 0 = day .. 1 = night
+    if (h >= SUNRISE - FADE && h <= SUNRISE + FADE) return 1 - sstep(SUNRISE - FADE, SUNRISE + FADE, h);
+    if (h > SUNRISE + FADE && h < SUNSET - FADE) return 0;
+    if (h >= SUNSET - FADE && h <= SUNSET + FADE) return sstep(SUNSET - FADE, SUNSET + FADE, h);
+    return 1;
+  }
+  const _sd = new THREE.Vector3();
+  function placeSun(h) {                                                   // sun (day) or moon (night) travels east -> south -> west
+    const p = (((h - SUNRISE) % 12) + 12) % 12 / 12;                       // 0..1 along today's arc (the moon uses the same arc 12 h later)
+    const el = THREE.MathUtils.degToRad(14 + 52 * Math.sin(Math.PI * p)), az = Math.PI * p;
+    _sd.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+    sunDir.copy(_sd);
+    sunDisc.position.copy(_sd).multiplyScalar(430); sunDisc.lookAt(0, 0, 0);
+    halo.position.copy(_sd).multiplyScalar(425);
+    sun.position.copy(_sd).multiplyScalar(44);
+  }
+  function currentHour() {
+    if (fxState.timeMode === 'real') { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; }
+    if (fxState.timeMode === 'hour') return fxState.hour;
+    return null;
+  }
+  function applyClock() {
+    const h = currentHour();
+    if (h === null) {                                                      // classic: the original fixed sun, full day or full night
+      sunDir.copy(sunHome); sunDisc.position.copy(sunHome).multiplyScalar(430); sunDisc.lookAt(0, 0, 0); halo.position.copy(sunHome).multiplyScalar(425);
+      sun.position.copy(sunLightHome);
+      applyTime(fxState.night ? 1 : 0);
+    } else { placeSun(h); applyTime(nightnessAt(h)); }
+  }
+  applyClock();
 
   /* ---------- terrain (colours come from the ground theme) ---------- */
   let terrainGeo = null, terrainNoise = null;
@@ -980,7 +1048,7 @@ scene.fog = new THREE.Fog(
     return null;
   }
   /* ground paint: a flat shape (rect / circle / triangle) filled with a tiled picture */
-  const texLoader = new THREE.TextureLoader(), texCache = {};
+  const texLoader = new THREE.TextureLoader(loadMgr), texCache = {};
   function paintMaterial(ty, isGhost) {
     const fallback = new THREE.Color(Number.isFinite(ty.color) ? ty.color : 0x8a9a6a).multiplyScalar(1 / GROUND_GAIN);
     const mat = new THREE.MeshLambertMaterial({ color: fallback });
@@ -1023,7 +1091,7 @@ scene.fog = new THREE.Fog(
   const lampLights = Array.from({ length: LAMP_POOL }, () => { const l = new THREE.PointLight(0xffd9a0, 0, 10, 2); l.visible = false; scene.add(l); return l; });
   const _lp = new THREE.Vector3(), _lamps = [];
   function updateLamps(camera) {
-    const on = fxState.night;
+    const on = nightK > 0.5;
     _lamps.length = 0;
     for (const lp of lamps.values()) {
       lp.glow.visible = on;
@@ -1113,7 +1181,7 @@ scene.fog = new THREE.Fog(
         const r = Number.isFinite(c.size) ? c.size : 0.3;
         g.scale.setScalar(r);
         g.position.set(Number.isFinite(c.x) ? c.x : 0, Number.isFinite(c.y) ? c.y : (box0.max.y - box0.min.y) / d.s, Number.isFinite(c.z) ? c.z : 0);
-        g.raycast = () => {}; g.visible = fxState.night;
+        g.raycast = () => {}; g.visible = nightK > 0.5;
         model.add(g); holder.userData.lamp = { glow: g, cfg: c };
       }
       return holder;
@@ -1692,6 +1760,7 @@ scene.fog = new THREE.Fog(
     weather.apply(THEMES[fxState.theme].weather);
   }
 
+  let clockAcc = 0;
   /* ---------- per-frame animation ---------- */
   function update(dt, time, camera) {
     if (hlActive) {                                         // gentle pulse on the outline that is showing
@@ -1715,6 +1784,7 @@ scene.fog = new THREE.Fog(
       }
       c.m.rotation.y = -Math.atan2(fz, fx);
     }
+    if (fxState.timeMode === 'real') { clockAcc += dt; if (clockAcc > 2) { clockAcc = 0; applyClock(); } }
     updateLamps(camera);
     { const lift = 0.006 + (camera ? camera.position.y : 0) * 0.00012;   // paint lies a hair above the ground, a little more when seen from far away (depth precision)
       for (const k in placeables) placeables[k].setLift(lift); }
@@ -1725,7 +1795,7 @@ scene.fog = new THREE.Fog(
   }
 
   /* ---------- effects switches: night / fireworks / weather, and the ground theme ---------- */
-  applyTime(fxState.night);        // again, now that the clouds exist
+  applyClock();        // again, now that the clouds exist
   const themeList = Object.entries(THEMES).map(([id, T]) => ({
     id, name: T.name, icon: T.icon, swatch: '#' + T.ground[0].toString(16).padStart(6, '0'), weather: T.weather ? T.weather.label : null
   }));
@@ -1736,13 +1806,19 @@ scene.fog = new THREE.Fog(
   };
   const effects = {
     get state() { return { ...fxState }; },
-    setNight(on) { fxState.night = !!on; applyTime(fxState.night); changed(); },
+    setNight(on) { fxState.night = !!on; fxState.timeMode = 'classic'; applyClock(); changed(); },
+    setTimeMode(mode, hour) {                // 'classic' | 'real' | 'hour' (+ hour 0..24)
+      if (!['classic', 'real', 'hour'].includes(mode)) return;
+      fxState.timeMode = mode; if (Number.isFinite(hour)) fxState.hour = Math.min(24, Math.max(0, hour));
+      applyClock(); changed();
+    },
+    get clock() { const h = currentHour(); return { mode: fxState.timeMode, hour: h === null ? null : h, night: nightK > 0.5 }; },
     setFireworks(on) { fxState.fireworks = !!on; fireworks.setEnabled(fxState.fireworks); changed(); },
     get themes() { return themeList; },
     setWeather(on) { fxState.weather = !!on; weather.setEnabled(fxState.weather && !!THEMES[fxState.theme].weather); changed(); },
     setTheme(id) {                         // new ground; a theme that has weather also turns the weather on
       if (!THEMES[id]) return;
-      fxState.theme = id; applyGround(id); applyTime(fxState.night); weather.apply(THEMES[id].weather);
+      fxState.theme = id; applyGround(id); applyClock(); weather.apply(THEMES[id].weather);
       if (THEMES[id].weather) fxState.weather = true;
       weather.setEnabled(fxState.weather && !!THEMES[id].weather); changed();
     },
@@ -1770,8 +1846,30 @@ scene.fog = new THREE.Fog(
     const bTime = mk(() => effects.toggleNight());
     const bFire = mk(() => effects.toggleFireworks());
     const bWeather = mk(() => effects.toggleWeather());
+    // clock: shows the time and opens a small panel (follow the real time / pick an hour)
+    const bClock = mk(() => { pop.hidden = !pop.hidden; paint(fxState); });
+    const pop = document.createElement('div'); pop.hidden = true;
+    pop.style.cssText = 'position:absolute;left:0;bottom:46px;min-width:230px;padding:12px 14px;border-radius:14px;background:rgba(20,28,50,0.92);color:#fff;border:1px solid rgba(255,255,255,0.25);backdrop-filter:blur(8px);font:500 13px system-ui,Noto Sans Thai,Noto Sans Lao,sans-serif;display:flex;flex-direction:column;gap:8px';
+    ['pointerdown', 'click', 'wheel'].forEach((ev) => pop.addEventListener(ev, (e) => e.stopPropagation()));
+    const pTitle = document.createElement('div'); pTitle.style.cssText = 'font-weight:700;font-size:15px';
+    const pRow = document.createElement('label'); pRow.style.cssText = 'display:flex;gap:8px;align-items:center;cursor:pointer';
+    const pChk = document.createElement('input'); pChk.type = 'checkbox';
+    const pChkTxt = document.createElement('span'); pRow.append(pChk, pChkTxt);
+    const pSlide = document.createElement('input'); pSlide.type = 'range'; pSlide.min = '0'; pSlide.max = '24'; pSlide.step = '0.25'; pSlide.style.width = '100%';
+    const pRead = document.createElement('div'); pRead.style.cssText = 'font-variant-numeric:tabular-nums;opacity:.9';
+    const pNote = document.createElement('div'); pNote.style.cssText = 'font-size:12px;opacity:.7;line-height:1.4';
+    pop.append(pTitle, pRow, pSlide, pRead, pNote); bar.appendChild(pop);
+    pChk.addEventListener('change', () => effects.setTimeMode(pChk.checked ? 'real' : 'classic'));
+    pSlide.addEventListener('input', () => effects.setTimeMode('hour', parseFloat(pSlide.value)));
+    window.addEventListener('pointerdown', (e) => { if (!pop.hidden && !bar.contains(e.target)) { pop.hidden = true; } }, true);
+    const hhmm = (h) => { const m = Math.round(h * 60) % 1440, hh = Math.floor(m / 60), mm = m % 60; return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); };
     const paint = (st) => {
-      bTime.textContent = tr(st.night ? 'night' : 'day'); style(bTime, !st.night);
+      bTime.textContent = tr(st.timeMode === 'classic' ? (st.night ? 'night' : 'day') : (effects.clock.night ? 'night' : 'day')); style(bTime, st.timeMode === 'classic' ? !st.night : !effects.clock.night);
+      const ck = effects.clock;
+      bClock.textContent = '\u{1F552} ' + (ck.hour === null ? tr('clock') : hhmm(ck.hour)); style(bClock, st.timeMode !== 'classic');
+      pTitle.textContent = '\u{1F552} ' + tr('clock'); pChkTxt.textContent = tr('realTime'); pChk.checked = st.timeMode === 'real';
+      pSlide.value = String(ck.hour === null ? (st.night ? 22 : 12) : ck.hour); pRead.textContent = ck.hour === null ? tr(st.night ? 'night' : 'day') : hhmm(ck.hour) + '  \u00B7  ' + tr(ck.night ? 'night' : 'day');
+      pNote.textContent = tr('timeNote');
       bFire.textContent = tr('fireworks'); style(bFire, st.fireworks);
       const W = THEMES[st.theme].weather;                              // this button follows the ground theme
       bWeather.style.display = W ? '' : 'none';
@@ -1779,8 +1877,9 @@ scene.fog = new THREE.Fog(
     };
     effects.onChange(paint); paint(fxState);
     onLang(() => paint(fxState));
+    setInterval(() => { if (fxState.timeMode === 'real') paint(fxState); }, 15000);
     document.body.appendChild(bar);
   }
 
-  return { places, buildingMeshes, labels, update, effects, setHighlight, placeables, roads: placeables.road };
+  return { places, buildingMeshes, labels, update, effects, setHighlight, placeables, roads: placeables.road, loading };
 }

@@ -7,16 +7,18 @@ import { createWorld } from './world.js';
 import { VR_DIR, BUILDINGS, MAP_SCALE, MAP_CENTER, GPS, PLACEABLES } from './config.js';
 import { createGeoMapper } from './Gps-map.js';
 import { t, placeText, getLang, setLang, onLang, LANGS } from './i18n.js';
-import { createEditor } from './Editor.js';
+import { createEditor } from './editor.js';
+import { createLoader } from './Loader.js';
 
 const $ = (id) => document.getElementById(id);
-const stage = $('stage'), pinLayer = $('pins'); 
+const stage = $('stage'), pinLayer = $('pins');
 const tooltip = $('tooltip'), hint = $('hint'), fallback = $('fallback');
 // every piece of text that depends on the language registers a small repaint function here
 const langHooks = [];
 onLang(() => langHooks.forEach((f) => f()));
 
 function fail(message, err) {
+  try { loader.done(); } catch (e) { /* the loading screen may not exist yet */ }
   if (err) console.error(err);
   fallback.textContent = message; fallback.hidden = false;
 }
@@ -31,6 +33,9 @@ const ICONS = {
   star: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18l-6.5 4 1.7-7.4-5.7-5 7.5-.7z"/></svg>'
 };
 
+const loader = createLoader();       // loading screen: stays until the models are in
+let loadTimeout = 0;
+
 // Saved placements: one data file per kind (listed in PLACEABLES). A file that does not exist yet just means "none placed".
 const PLACED = {};
 await Promise.all(Object.entries(PLACEABLES).map(async ([kind, def]) => {
@@ -39,6 +44,7 @@ await Promise.all(Object.entries(PLACEABLES).map(async ([kind, def]) => {
 }));
 
 function start() {
+  loader.progress(0.08);
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -53,6 +59,16 @@ function start() {
   const camera = new THREE.PerspectiveCamera(52, 1, 0.2, 900);
   const world = createWorld(scene, PLACED);
   const places = world.places;
+  {                                                       // loading screen follows the real downloads
+    const ld = world.loading, finish = () => { clearTimeout(loadTimeout); loader.done(); };
+    ld.onChange((l) => {
+      if (l.done) { if (l.failed.length) console.warn('[loading] files that could not be loaded:', l.failed); finish(); return; }
+      loader.progress(0.1 + 0.85 * (l.total ? l.loaded / l.total : 0), l.total ? l.loaded + ' / ' + l.total : '');
+      if (l.failed.length) loader.note(t('loadMissing', { n: l.failed.length }));
+    });
+    ld.check();                                           // nothing to download -> done right away
+    loadTimeout = setTimeout(finish, 45000);              // never trap the visitor on this screen
+  }
 
   // Bounding box of the actual campus, worked out from the buildings themselves (plus a small
   // margin for the fence/grounds around them) — used to keep zoom-to-cursor from wandering off
