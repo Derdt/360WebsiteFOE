@@ -156,7 +156,7 @@ export function heightAt() { return 0; }        // the whole map sits at one fla
 
     // Effect switches (night / fireworks / snow). The last choice is remembered in the browser.
     const FX_KEY = 'campus-effects-v1';
-    const fxState = { night: !!FX.night, fireworks: !!FX.fireworks, weather: !!FX.weather, timeMode: ['classic', 'real', 'hour'].includes(FX.timeMode) ? FX.timeMode : 'classic', hour: 12, theme: THEMES[FX.theme] ? FX.theme : (THEMES.grass ? 'grass' : Object.keys(THEMES)[0]) };
+    const fxState = { night: !!FX.night, fireworks: !!FX.fireworks, weather: !!FX.weather, timeMode: ['classic', 'real', 'hour'].includes(FX.timeMode) ? FX.timeMode : 'classic', hour: 12, timeChosen: false, theme: THEMES[FX.theme] ? FX.theme : (THEMES.grass ? 'grass' : Object.keys(THEMES)[0]) };
     if (FX.remember) {
       try {
         const saved = JSON.parse(localStorage.getItem(FX_KEY) || 'null');
@@ -164,8 +164,10 @@ export function heightAt() { return 0; }        // the whole map sits at one fla
           for (const k of ['night', 'fireworks', 'weather']) if (typeof saved[k] === 'boolean') fxState[k] = saved[k];
           if (saved.weather === undefined && typeof saved.snow === 'boolean') fxState.weather = saved.snow;   // older saved name
           if (THEMES[saved.theme]) fxState.theme = saved.theme;
-          if (['classic', 'real', 'hour'].includes(saved.timeMode)) fxState.timeMode = saved.timeMode;
-          if (Number.isFinite(saved.hour)) fxState.hour = Math.min(24, Math.max(0, saved.hour));
+          if (saved.timeChosen === true && ['classic', 'real', 'hour'].includes(saved.timeMode)) {      // only a time mode the visitor picked themselves is remembered
+            fxState.timeChosen = true; fxState.timeMode = saved.timeMode;
+            if (Number.isFinite(saved.hour)) fxState.hour = Math.min(24, Math.max(0, saved.hour));
+          }
         }
       } catch (e) { /* no storage available: just use the defaults */ }
     }
@@ -1337,41 +1339,7 @@ scene.fog = new THREE.Fog(
   };
   const inBlocker = (px, py) => blockers.some((b) => px > b[0] && px < b[0] + b[2] && py > b[1] && py < b[1] + b[3]);
 
-  /* ---------- surrounding neighborhood: a city-block grid, not a random scatter ---------- */
-  {
-    const roofCols = ['#b53a2c', '#c23a2b', '#a94a3a', '#c0402f', '#8e3a2a', '#b83a2e', '#a3452f', '#c2412e'];
-    const wallCols = [0xf4f1ea, 0xe9e4d8, 0xd8d5cd, 0xf3e6c8, 0xf6efe0];
-    const CELL = 2.3, MARGIN = 0.4;   // MARGIN leaves a visible street gap between rows/columns
-    // Build every candidate cell first, then shuffle so the placement cap (below) doesn't
-    // bias toward whichever side the loop reaches first — otherwise one side (e.g. north)
-    // can end up empty just because the cap was hit before the loop got there.
-    const cells = [];
-    for (let gx = -100; gx <= 35; gx++) for (let gz = -100; gz <= 17; gz++) cells.push([gx, gz]);
-    for (let i = cells.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0;[cells[i], cells[j]] = [cells[j], cells[i]]; }
-    let placed = 0;
-    for (const [gx, gz] of cells) {
-      if (placed >= 450) break;
-      const x = gx * CELL + (rnd() - 0.5) * 0.5;
-      const z = gz * CELL + (rnd() - 0.5) * 0.5;
-      if (rectDist(x, z) < 4.5) continue;                                    // keep clear of the campus + fence
-      if (buildingDist(x, z) < 1.2) continue;                                // no overlap with real buildings
-      if (distLine(x, z, ROAD_R.ax, ROAD_R.az, ROAD_R.bx, ROAD_R.bz) < ROAD_RIGHT.width / 2 + 0.7) continue;
-      if (Math.abs(z - ROAD_B_Z) < ROAD_BOTTOM.width / 2 + 0.7) continue;     // keep the road clear
-      if (flatMask(x, z) < 0.7) continue;
-      if (rnd() < 0.18) continue;                                            // occasional empty lot — not a rigid checkerboard
-      const w = (CELL - MARGIN) * (0.55 + rnd() * 0.4), d = (CELL - MARGIN) * (0.55 + rnd() * 0.4);
-      const h = 0.55 + (rnd() < 0.3 ? 0.5 : 0);
-      const wallMat = lam(wallCols[(rnd() * wallCols.length) | 0]);
-      const roofMat = lam(roofCols[(rnd() * roofCols.length) | 0]);
-      const ry = (rnd() < 0.5 ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.1;       // grid-aligned, like real city blocks
-      const y0 = heightAt(x, z);
-      const body = box(w, h, d, wallMat, x, y0 + h / 2, z);
-      body.rotation.y = ry; body.castShadow = true; body.receiveShadow = true; scene.add(body);
-      const roof = box(w + 0.12, 0.1, d + 0.12, roofMat, x, y0 + h + 0.05, z);
-      roof.rotation.y = ry; roof.castShadow = true; scene.add(roof);
-      placed++;
-    }
-  }
+  // (the small block houses that used to fill the area around the campus were removed)
 
   /* ---- internal loop road, in the open band between the buildings and the fence ----
      (earlier version guessed straight lines through the building cluster and mostly ended up
@@ -1806,10 +1774,10 @@ scene.fog = new THREE.Fog(
   };
   const effects = {
     get state() { return { ...fxState }; },
-    setNight(on) { fxState.night = !!on; fxState.timeMode = 'classic'; applyClock(); changed(); },
+    setNight(on) { fxState.night = !!on; fxState.timeMode = 'classic'; fxState.timeChosen = true; applyClock(); changed(); },
     setTimeMode(mode, hour) {                // 'classic' | 'real' | 'hour' (+ hour 0..24)
       if (!['classic', 'real', 'hour'].includes(mode)) return;
-      fxState.timeMode = mode; if (Number.isFinite(hour)) fxState.hour = Math.min(24, Math.max(0, hour));
+      fxState.timeMode = mode; fxState.timeChosen = true; if (Number.isFinite(hour)) fxState.hour = Math.min(24, Math.max(0, hour));
       applyClock(); changed();
     },
     get clock() { const h = currentHour(); return { mode: fxState.timeMode, hour: h === null ? null : h, night: nightK > 0.5 }; },

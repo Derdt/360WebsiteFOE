@@ -20,10 +20,12 @@ export const LAKE = { x: -21, z: 25, rx: 12, rz: 9, waterY: -0.85 };
 //   night / fireworks / weather : true = on, false = off   (weather = what falls with the ground theme: snow, petals, leaves, dust)
 //   theme    : ground when the page opens: 'grass' | 'spring' | 'summer' | 'autumn' | 'winter' | 'desert'
 //              (visitors change it with the hamburger button; add your own themes at the top of world.js)
+//   timeMode : 'real' = the sun and brightness follow the visitor's real clock automatically (default for new visitors)
+//              'classic' = the Day / Night button only.  A visitor who picks a mode in the clock panel keeps their choice.
 //   ui       : show the on-screen buttons
 //   uiCorner : 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
 //   remember : keep the visitor's last choice in the browser (set false to always start from these values)
-export const EFFECTS = { night: true, fireworks: true, weather: false, theme: 'winter', ui: true, uiCorner: 'bottom-left', remember: true };
+export const EFFECTS = { night: true, fireworks: true, weather: false, theme: 'winter', timeMode: 'real', ui: true, uiCorner: 'bottom-left', remember: true };
 
 // Real-world GPS -> position on this map  (the "My location" button, bottom-right of the page).
 //   refs : known real points. Each is a GPS position plus the spot on the map where it is:
@@ -36,7 +38,7 @@ export const EFFECTS = { night: true, fireworks: true, weather: false, theme: 'w
 export const GPS = {
   enabled: true,
   refs: [
-    { lat: 17.939896024230634, lng: 102.62491889372168, model: 'Road_building.glb' },
+    { lat: 17.939896024230634, lng: 102.62491889372168, x: -100, y: 65 },   // map pixels = the middle of the Road building (x -130 + 60/2, y 50 + 30/2)
     // { lat: 0, lng: 0, model: 'EN.glb' },          // <- add a 2nd point here to make positions accurate
   ],
   metersPerPixel: 0.5,   // only used while there is ONE ref: real metres per map pixel (an estimate!)
@@ -78,7 +80,7 @@ const PAINT_SHAPES = [
 export const PLACEABLES = {
   road: {
     label: 'Road', icon: '🛣', file: 'roads-data.js', snap: 10, scale: 0.1, center: true, w: 78, h: 38, stretch: true,
-    types: [{ id: 'road', name: 'Road', model: 'block1.glb' }]
+    types: [{ id: 'road', name: 'Road', model: 'Block1.glb' }]
   },
   tree: {
     label: 'Tree', icon: '🌳', file: 'trees-data.js', snap: 5, scale: 0.25, clearance: 15,
@@ -341,7 +343,7 @@ export const BUILDINGS = [
   { 
     id:'Football',
     name: 'Field of football',
-    short: 'Field of Football',
+    short: 'Football',
     icon: 'book',
     pinHeight: 0,        // pin icon height: + higher, - lower
 
@@ -361,7 +363,7 @@ export const BUILDINGS = [
   { 
     id:'Basketball',
     name: 'Field of basketball',
-    short: 'Field of Basketball',
+    short: 'Basketball',
     icon: 'book',
     pinHeight: 0,        // pin icon height: + higher, - lower
 
@@ -475,7 +477,7 @@ export const BUILDINGS = [
 
   { 
 
-    model: 'Road_Building.glb',
+    model: 'Road_building.glb',
 
     modelScale: 0.22,
     modelRotation:Math.PI / -2,
@@ -510,7 +512,7 @@ export const BUILDINGS = [
     modelRotation: 0,
     modelYOffset: 0,
 
-    model: 'Asiva1_UD.glb',
+    model: 'ASIVA1_UD.glb',
 
     x: 298, y: 430, w: 78, h: 38, f: 2, flat: true,
 
