@@ -43,8 +43,8 @@ const STR = {
     bHintPlace: 'Tap the ground to place it', bHintSelect: 'Tap an item to edit it', bHintDelete: 'Tap an item to delete it',
     bCount: '{n} items', bUnsaved: 'not on the site yet: download and upload {f}', bSaved: 'same as the site',
     'theme.grass': 'Green grass', 'theme.spring': 'Spring', 'theme.summer': 'Summer (dry)',
-    'theme.autumn': 'Autumn', 'theme.winter': 'Winter (snow)', 'theme.desert': 'Desert',
-    'wx.spring': '🌸 Petals', 'wx.autumn': '🍂 Leaves', 'wx.winter': '❄️ Snow', 'wx.desert': '🌬️ Dust'
+    'theme.rain': 'Rainy season', 'theme.autumn': 'Autumn', 'theme.winter': 'Winter (snow)', 'theme.desert': 'Desert',
+    'wx.spring': '🌸 Petals', 'wx.rain': '🌧️ Rain', 'wx.autumn': '🍂 Leaves', 'wx.winter': '❄️ Snow', 'wx.desert': '🌬️ Dust'
   },
   th: {
     title: 'แผนที่คณะ — คณะวิศวกรรมศาสตร์ NUOL',
@@ -73,8 +73,8 @@ const STR = {
     bHintPlace: 'แตะพื้นเพื่อวาง', bHintSelect: 'แตะที่ชิ้นเพื่อแก้ไข', bHintDelete: 'แตะที่ชิ้นเพื่อลบ',
     bCount: '{n} ชิ้น', bUnsaved: 'ยังไม่อยู่บนเว็บ: ดาวน์โหลดแล้วอัปโหลด {f}', bSaved: 'ตรงกับบนเว็บ',
     'theme.grass': 'หญ้าสีเขียว', 'theme.spring': 'ฤดูใบไม้ผลิ', 'theme.summer': 'ฤดูร้อน (แห้ง)',
-    'theme.autumn': 'ฤดูใบไม้ร่วง', 'theme.winter': 'ฤดูหนาว (หิมะ)', 'theme.desert': 'ทะเลทราย',
-    'wx.spring': '🌸 กลีบดอกไม้', 'wx.autumn': '🍂 ใบไม้', 'wx.winter': '❄️ หิมะ', 'wx.desert': '🌬️ ฝุ่น'
+    'theme.rain': 'ฤดูฝน', 'theme.autumn': 'ฤดูใบไม้ร่วง', 'theme.winter': 'ฤดูหนาว (หิมะ)', 'theme.desert': 'ทะเลทราย',
+    'wx.spring': '🌸 กลีบดอกไม้', 'wx.rain': '🌧️ ฝน', 'wx.autumn': '🍂 ใบไม้', 'wx.winter': '❄️ หิมะ', 'wx.desert': '🌬️ ฝุ่น'
   },
   lo: {
     title: 'ແຜນທີ່ຄະນະ — ຄະນະວິສະວະກຳສາດ NUOL',
@@ -103,8 +103,8 @@ const STR = {
     bHintPlace: 'ແຕະພື້ນເພື່ອວາງ', bHintSelect: 'ແຕະທີ່ຊິ້ນເພື່ອແກ້ໄຂ', bHintDelete: 'ແຕະທີ່ຊິ້ນເພື່ອລຶບ',
     bCount: '{n} ຊິ້ນ', bUnsaved: 'ຍັງບໍ່ຢູ່ເທິງເວັບ: ດາວໂຫຼດແລ້ວອັບໂຫຼດ {f}', bSaved: 'ຕົງກັບເທິງເວັບ',
     'theme.grass': 'ຫຍ້າສີຂຽວ', 'theme.spring': 'ລະດູໃບໄມ້ປົ່ງ', 'theme.summer': 'ລະດູຮ້ອນ (ແຫ້ງ)',
-    'theme.autumn': 'ລະດູໃບໄມ້ຫຼົ່ນ', 'theme.winter': 'ລະດູໜາວ (ຫິມະ)', 'theme.desert': 'ທະເລຊາຍ',
-    'wx.spring': '🌸 ກີບດອກໄມ້', 'wx.autumn': '🍂 ໃບໄມ້', 'wx.winter': '❄️ ຫິມະ', 'wx.desert': '🌬️ ຝຸ່ນ'
+    'theme.rain': 'ລະດູຝົນ', 'theme.autumn': 'ລະດູໃບໄມ້ຫຼົ່ນ', 'theme.winter': 'ລະດູໜາວ (ຫິມະ)', 'theme.desert': 'ທະເລຊາຍ',
+    'wx.spring': '🌸 ກີບດອກໄມ້', 'wx.rain': '🌧️ ຝົນ', 'wx.autumn': '🍂 ໃບໄມ້', 'wx.winter': '❄️ ຫິມະ', 'wx.desert': '🌬️ ຝຸ່ນ'
   }
 };
 

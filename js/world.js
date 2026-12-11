@@ -46,13 +46,14 @@ const THEMES = {
   //   }
   // },
   // summer: { name: 'Summer (dry)', icon: '\u2600\uFE0F', ground: [0xc2b150, 0xa59a3f], weather: null },
-  autumn: {
-    name: 'Autumn', icon: '\u{1F342}', ground: [0xb98a45, 0x9c6e34],
+  // Rainy season (Laos has two seasons: dry and rainy). Wet dark-green ground, grey sky, falling rain.
+  //   overcast = 0..1, how grey and dim the sky and light become with this theme
+  rain: {
+    name: 'Rainy season', icon: '\u{1F327}\uFE0F', ground: [0x4b8a3a, 0x3a7430], overcast: 0.8,
     weather: {
-      label: '\u{1F342} Leaves', layers: [
-        { n: 220, size: 0.7, fall: 1.2, sway: 1.4, drift: 0.8, color: 0xd9822b, tex: 'leaf', opacity: 1 },
-        { n: 200, size: 0.6, fall: 1.4, sway: 1.2, drift: 0.8, color: 0xb5472a, tex: 'leaf', opacity: 1 },
-        { n: 160, size: 0.6, fall: 1.0, sway: 1.5, drift: 0.8, color: 0xe8b830, tex: 'leaf', opacity: 1 }
+      label: '\u{1F327}\uFE0F Rain', layers: [
+        { n: 1800, size: 1.0, fall: 17, sway: 0, drift: 1.6, color: 0xc9dcee, tex: 'streak', opacity: 0.55 },   // thin streaks
+        { n: 600, size: 1.5, fall: 22, sway: 0, drift: 2.2, color: 0xe4eef8, tex: 'streak', opacity: 0.45 }     // closer, longer streaks
       ]
     }
   },
@@ -146,7 +147,7 @@ export function heightAt() { return 0; }        // the whole map sits at one fla
 
     // Effect switches (night / fireworks / snow). The last choice is remembered in the browser.
     const FX_KEY = 'campus-effects-v1';
-    const fxState = { night: !!FX.night, fireworks: !!FX.fireworks, weather: !!FX.weather, theme: THEMES[FX.theme] ? FX.theme : 'winter' };
+    const fxState = { night: !!FX.night, fireworks: !!FX.fireworks, weather: !!FX.weather, theme: THEMES[FX.theme] ? FX.theme : (THEMES.grass ? 'grass' : Object.keys(THEMES)[0]) };
     if (FX.remember) {
       try {
         const saved = JSON.parse(localStorage.getItem(FX_KEY) || 'null');
@@ -269,6 +270,17 @@ scene.fog = new THREE.Fog(
     halo.material.color.setHex(T.halo[0]); halo.scale.set(T.halo[1], T.halo[1], 1); halo.material.opacity = T.halo[2];
     starPts.visible = T.stars;
     if (cloudMats.length >= 2) { cloudMats[0].color.setHex(T.clouds[0]); cloudMats[1].color.setHex(T.clouds[1]); }
+    const oc = (THEMES[fxState.theme] && THEMES[fxState.theme].overcast) || 0;      // rainy theme: grey, dim sky
+    if (oc) {
+      const grey = night ? [0.045, 0.055, 0.085] : [0.60, 0.65, 0.70], mix = (c, k) => c.map((v, i) => v + (grey[i] - v) * k);
+      ['c0', 'c1', 'c2', 'c3'].forEach((k, i) => { const m = mix(T.sky[i], oc * 0.9); skyUniforms[k].value.set(m[0], m[1], m[2]); });
+      skyUniforms.g1.value.multiplyScalar(1 - oc * 0.8); skyUniforms.g2.value.multiplyScalar(1 - oc * 0.9);
+      const tint = (hex, k) => { const c = new THREE.Color(hex); return c.lerp(new THREE.Color(grey[0], grey[1], grey[2]), k); };
+      scene.fog.color.copy(tint(T.fog, oc * 0.85));
+      hemi.intensity = T.hemi[2] * Math.PI * (1 - 0.15 * oc); sun.intensity = T.sun[1] * Math.PI * (1 - 0.5 * oc);
+      halo.material.opacity = T.halo[2] * (1 - oc); sunDisc.material.color.copy(tint(T.disc[0], oc * 0.9));
+      if (cloudMats.length >= 2) { cloudMats[0].color.copy(tint(T.clouds[0], oc * 0.75)); cloudMats[1].color.copy(tint(T.clouds[1], oc * 0.75)); }
+    }
   }
   applyTime(fxState.night);
 
@@ -1620,6 +1632,11 @@ scene.fog = new THREE.Fog(
         g.fillStyle = '#fff'; g.save(); g.translate(32, 32); g.rotate(-0.6);
         g.beginPath(); g.moveTo(-26, 0); g.quadraticCurveTo(0, -17, 26, 0); g.quadraticCurveTo(0, 17, -26, 0); g.fill(); g.restore();
       }),
+      streak: mkTex((g) => {                                  // a thin falling raindrop streak, fading toward the top
+        const gr = g.createLinearGradient(0, 2, 0, 62);
+        gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
+        g.fillStyle = gr; g.fillRect(29, 2, 6, 60);
+      }),
       petal: mkTex((g) => {                                   // rounder petal
         g.fillStyle = '#fff'; g.save(); g.translate(32, 32); g.rotate(0.5);
         g.beginPath(); g.ellipse(0, 0, 22, 14, 0, 0, Math.PI * 2); g.fill(); g.restore();
@@ -1725,7 +1742,7 @@ scene.fog = new THREE.Fog(
     setWeather(on) { fxState.weather = !!on; weather.setEnabled(fxState.weather && !!THEMES[fxState.theme].weather); changed(); },
     setTheme(id) {                         // new ground; a theme that has weather also turns the weather on
       if (!THEMES[id]) return;
-      fxState.theme = id; applyGround(id); weather.apply(THEMES[id].weather);
+      fxState.theme = id; applyGround(id); applyTime(fxState.night); weather.apply(THEMES[id].weather);
       if (THEMES[id].weather) fxState.weather = true;
       weather.setEnabled(fxState.weather && !!THEMES[id].weather); changed();
     },
